@@ -1,0 +1,3399 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plume Master — Jeu Éducatif Vectoriel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #16161a;
+      --panel: #1f1f26;
+      --border: #32323e;
+      --acc: #2f6bff;
+      --acc-glow: rgba(47, 107, 255, 0.35);
+      --ok: #10b981;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: var(--bg);
+      color: #f4f4f6;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    @keyframes ambientGradient {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .animated-backdrop {
+      background: linear-gradient(-45deg, #111118, #16182c, #111e27, #1c142a, #121520);
+      background-size: 350% 350%;
+      animation: ambientGradient 22s ease-in-out infinite;
+    }
+
+    /* Boules en dégradés flottantes (effet ambient mesh) */
+    .ambient-orbs {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .ambient-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(78px);
+      opacity: 0.42;
+      mix-blend-mode: screen;
+      will-change: transform;
+    }
+    .orb-1 {
+      width: 44vmax;
+      height: 44vmax;
+      top: -12%;
+      left: -8%;
+      background: radial-gradient(circle at 35% 35%, #3b82f6 0%, #6366f1 45%, transparent 72%);
+      animation: floatOrb1 24s ease-in-out infinite alternate;
+    }
+    .orb-2 {
+      width: 40vmax;
+      height: 40vmax;
+      bottom: -14%;
+      right: -6%;
+      background: radial-gradient(circle at 60% 40%, #a855f7 0%, #ec4899 48%, transparent 72%);
+      animation: floatOrb2 29s ease-in-out infinite alternate;
+    }
+    .orb-3 {
+      width: 34vmax;
+      height: 34vmax;
+      top: 32%;
+      left: 38%;
+      background: radial-gradient(circle at 50% 50%, #06b6d4 0%, #10b981 48%, transparent 72%);
+      opacity: 0.30;
+      animation: floatOrb3 21s ease-in-out infinite alternate;
+    }
+    .orb-4 {
+      width: 28vmax;
+      height: 28vmax;
+      top: 12%;
+      right: 18%;
+      background: radial-gradient(circle at 40% 60%, #f59e0b 0%, #f43f5e 45%, transparent 72%);
+      opacity: 0.22;
+      animation: floatOrb4 26s ease-in-out infinite alternate;
+    }
+
+    @keyframes floatOrb1 {
+      0%   { transform: translate3d(0, 0, 0) scale(1); }
+      50%  { transform: translate3d(18vw, 12vh, 0) scale(1.12); }
+      100% { transform: translate3d(8vw, 24vh, 0) scale(0.95); }
+    }
+    @keyframes floatOrb2 {
+      0%   { transform: translate3d(0, 0, 0) scale(1); }
+      50%  { transform: translate3d(-20vw, -14vh, 0) scale(1.15); }
+      100% { transform: translate3d(-10vw, -26vh, 0) scale(0.92); }
+    }
+    @keyframes floatOrb3 {
+      0%   { transform: translate3d(0, 0, 0) scale(0.95); }
+      33%  { transform: translate3d(-16vw, 10vh, 0) scale(1.1); }
+      66%  { transform: translate3d(14vw, -12vh, 0) scale(1.05); }
+      100% { transform: translate3d(6vw, 14vh, 0) scale(0.96); }
+    }
+    @keyframes floatOrb4 {
+      0%   { transform: translate3d(0, 0, 0) scale(1); }
+      50%  { transform: translate3d(-14vw, 18vh, 0) scale(1.14); }
+      100% { transform: translate3d(10vw, -8vh, 0) scale(0.9); }
+    }
+
+    html.theme-light .ambient-orb {
+      mix-blend-mode: multiply;
+      opacity: 0.26;
+      filter: blur(85px);
+    }
+    html.theme-light .orb-1 {
+      background: radial-gradient(circle at 35% 35%, #60a5fa 0%, #818cf8 45%, transparent 72%);
+    }
+    html.theme-light .orb-2 {
+      background: radial-gradient(circle at 60% 40%, #c084fc 0%, #f472b6 48%, transparent 72%);
+    }
+    html.theme-light .orb-3 {
+      background: radial-gradient(circle at 50% 50%, #22d3ee 0%, #34d399 48%, transparent 72%);
+      opacity: 0.22;
+    }
+    html.theme-light .orb-4 {
+      background: radial-gradient(circle at 40% 60%, #fbbf24 0%, #fb7185 45%, transparent 72%);
+      opacity: 0.18;
+    }
+
+    svg#stage {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      background-color: transparent;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(to right, rgba(255,255,255,0.075) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.075) 1px, transparent 1px);
+      background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+    }
+
+    /* THÈME PÂLE */
+    html.theme-light {
+      --bg: #eef2f6;
+      --panel: #ffffff;
+      --border: #cbd5e1;
+      --acc: #2563eb;
+      --acc-glow: rgba(37, 99, 235, 0.28);
+    }
+    html.theme-light body {
+      background: var(--bg);
+      color: #0f172a;
+    }
+    html.theme-light .animated-backdrop {
+      background: linear-gradient(-45deg, #f8fafc, #e2e8f0, #eef2ff, #f1f5f9, #e0f2fe);
+      background-size: 350% 350%;
+      animation: ambientGradient 18s ease-in-out infinite;
+    }
+    html.theme-light svg#stage {
+      background-image:
+        linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+        linear-gradient(to right, rgba(15, 23, 42, 0.09) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.09) 1px, transparent 1px);
+    }
+    html.theme-light header,
+    html.theme-light aside#toolbar,
+    html.theme-light #status-bar,
+    html.theme-light .bg-\[\#1f1f26\],
+    html.theme-light .bg-\[\#1f1f26\]\/95,
+    html.theme-light .bg-\[\#1f1f26\]\/90 {
+      background-color: rgba(255, 255, 255, 0.95) !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    html.theme-light .bg-\[\#282832\],
+    html.theme-light .bg-\[\#2a2a34\],
+    html.theme-light .bg-\[\#16161c\] {
+      background-color: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    html.theme-light .border-\[\#32323e\],
+    html.theme-light .border-\[\#383846\],
+    html.theme-light .border-\[\#3e3e4c\],
+    html.theme-light .border-\[\#2c2c36\] {
+      border-color: #cbd5e1 !important;
+    }
+    html.theme-light .text-white { color: #0f172a !important; }
+    html.theme-light .text-zinc-200 { color: #1e293b !important; }
+    html.theme-light .text-zinc-300 { color: #334155 !important; }
+    html.theme-light .text-zinc-400 { color: #64748b !important; }
+    html.theme-light .bg-zinc-800 {
+      background-color: #e2e8f0 !important;
+      color: #334155 !important;
+    }
+    html.theme-light kbd.bg-zinc-800 {
+      background-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    html.theme-light .bg-zinc-700 {
+      background-color: #cbd5e1 !important;
+      color: #475569 !important;
+    }
+    html.theme-light .btn-tool.active,
+    html.theme-light #btn-start-game,
+    html.theme-light #btn-next-modal.bg-\[\#2f6bff\],
+    html.theme-light #btn-prefs-save,
+    html.theme-light #btn-validate.bg-\[\#2f6bff\],
+    html.theme-light #btn-validate.bg-emerald-600,
+    html.theme-light .bg-zinc-900,
+    html.theme-light .bg-zinc-950,
+    html.theme-light .bg-black {
+      color: #ffffff !important;
+    }
+    html.theme-light .btn-tool:not(.active):hover,
+    html.theme-light #btn-undo:hover,
+    html.theme-light #btn-zoom-reset:hover {
+      background-color: #e2e8f0 !important;
+    }
+    html.theme-light .tool-tooltip {
+      background: #0f172a;
+      color: #f8fafc;
+      border-color: #334155;
+    }
+
+    /* Styles explicites d'état actif pour les options de préférences */
+    .pref-opt-theme,
+    .pref-opt-diff {
+      cursor: pointer;
+    }
+    .pref-opt-theme.is-selected,
+    .pref-opt-diff.is-selected {
+      border-color: #2f6bff !important;
+      background-color: rgba(47, 107, 255, 0.22) !important;
+      box-shadow: 0 0 0 1px #2f6bff inset;
+    }
+    html.theme-light .pref-opt-theme.is-selected,
+    html.theme-light .pref-opt-diff.is-selected {
+      background-color: rgba(37, 99, 235, 0.14) !important;
+    }
+
+    .btn-tool {
+      transition: all 0.14s ease;
+    }
+    .btn-tool.active {
+      background: var(--acc);
+      color: #fff;
+      border-color: #5b8cff;
+      box-shadow: 0 0 14px var(--acc-glow);
+    }
+    .tool-tooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      background: #14141a;
+      color: #f4f4f6;
+      border: 1px solid #3c3c4a;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateX(-4px);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .tool-tooltip.visible {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      70% { transform: scale(1.4); opacity: 0; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 1.6s infinite;
+    }
+
+    /* ===== DÉMO ANIMÉE ===== */
+    body.demo-mode #toolbar { pointer-events: none; }
+    body.demo-mode #toolbar button:not(.demo-glow) { opacity: .45; }
+    body.demo-mode #lvl-select, body.demo-mode #btn-validate, body.demo-mode #btn-demo, body.demo-mode #btn-prefs { pointer-events: none; opacity: .4; }
+    body.demo-mode #status-bar { display: none; }
+    @media (min-width: 900px) {
+      body.demo-mode #lvl-card { display: none; }
+      #demo-panel { left: auto; right: 12px; top: 12px; bottom: auto; transform: none; width: 330px; max-width: calc(100% - 100px); }
+    }
+    #btn-demo { white-space: nowrap; }
+    html.theme-light #btn-demo { color: #1d4ed8; border-color: rgba(37, 99, 235, .55); }
+    .demo-panel { transform: translateX(-50%); background: linear-gradient(180deg, #7c2d12 0%, #431407 100%); color: #fff7ed; border: 2px solid #f59e0b; box-shadow: 0 0 0 4px rgba(245,158,11,.25), 0 14px 40px rgba(0,0,0,.55); }
+    .demo-badge { font-size: 10px; font-weight: 800; letter-spacing: .08em; padding: 3px 9px; border-radius: 999px; background: #f59e0b; color: #1c1917; }
+    .demo-btn { min-width: 32px; height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid rgba(245,158,11,.55); background: rgba(255,255,255,.1); font-size: 12px; font-weight: 600; cursor: pointer; color: inherit; transition: background .12s; }
+    .demo-btn:hover { background: rgba(245,158,11,.3); }
+    .demo-primary { background: #f59e0b; border-color: #f59e0b; color: #1c1917; font-weight: 800; }
+    .demo-primary:hover { background: #fbbf24; }
+    html.theme-light .demo-panel { background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%); color: #431407; }
+    html.theme-light .demo-btn { background: rgba(255,255,255,.7); color: #7c2d12; }
+    html.theme-light .demo-btn:hover { background: rgba(245,158,11,.3); }
+    html.theme-light .demo-primary { color: #1c1917; background: #f59e0b; }
+    #demo-frame { display: none; position: absolute; inset: 0; z-index: 15; pointer-events: none; border: 4px solid #f59e0b; box-shadow: inset 0 0 40px rgba(245,158,11,.25); }
+    #demo-frame span { position: absolute; top: 0; left: 50%; transform: translateX(-50%); background: #f59e0b; color: #1c1917; font: 800 11px 'JetBrains Mono', monospace; letter-spacing: .1em; padding: 3px 14px; border-radius: 0 0 10px 10px; white-space: nowrap; }
+    body.demo-mode #demo-frame { display: block; }
+    .demo-key { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 28px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--border); border-bottom-width: 3px; font: 700 12px 'JetBrains Mono', monospace; background: rgba(127,127,150,.18); }
+    .demo-key { color: inherit; border-color: rgba(245,158,11,.5); }
+    .demo-key.on { background: #f59e0b; border-color: #fde68a; color: #1c1917; }
+    .demo-chip { display: inline-flex; align-items: center; height: 28px; padding: 0 9px; border-radius: 7px; font-size: 11px; font-weight: 600; background: rgba(255,255,255,.15); color: #fde68a; white-space: nowrap; }
+    #demo-keys { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; max-width: 62%; }
+    .demo-keygrp { display: inline-flex; align-items: center; gap: 3px; }
+    .demo-os { font-size: 10px; opacity: .85; font-weight: 600; }
+    #demo-keys:empty { display: none; }
+    #demo-seg { display: flex; gap: 4px; margin: 10px 0; }
+    .demo-seg { flex: 1; height: 6px; border-radius: 3px; background: rgba(127,127,150,.3); cursor: pointer; }
+    .demo-seg.done { background: #f59e0b; }
+    .demo-seg.cur { background: #fff; box-shadow: 0 0 0 1px #f59e0b; }
+    html.theme-light .demo-seg.cur { background: #7c2d12; }
+    @keyframes demoToolPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.22); } }
+    #tool-pen.demo-pulse, #tool-direct.demo-pulse { animation: demoToolPulse .55s ease-in-out 3; }
+    #tool-pen.demo-glow, #tool-direct.demo-glow { background: rgba(245,158,11,.28) !important; color: #fff !important; position: relative; z-index: 2; box-shadow: 0 0 0 3px #f59e0b, 0 0 18px #f59e0b; }
+  </style>
+</head>
+<body class="flex flex-col h-screen">
+
+  <!-- BARRE SUPÉRIEURE (HUD) -->
+  <header class="h-14 bg-[#1f1f26] border-b border-[#32323e] px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 z-20">
+    <!-- Logo & Titre -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-[#2f6bff]/15 border border-[#2f6bff]/40 flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 text-[#5b8cff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="4.1 19 7.7 5.6 13.3 5.6 17.6 9.8 17.6 15.4 4.1 19"/>
+          <line x1="4.1" y1="19" x2="10.5" y2="12.6"/>
+          <circle cx="11.6" cy="11.6" r="1.5"/>
+          <rect x="12.5" y="5.1" width="8" height="3" rx=".5" ry=".5" transform="translate(23.5 23) rotate(-135)"/>
+        </svg>
+      </div>
+      <div class="truncate">
+        <h1 class="font-bold text-sm sm:text-base tracking-tight leading-none text-white truncate">Plume Master</h1>
+        <p id="lvl-subtitle" class="text-[11px] text-zinc-400 truncate mt-0.5">Niveau 1 / 24</p>
+      </div>
+    </div>
+
+    <!-- Sélecteur rapide de niveau -->
+    <div class="hidden md:flex items-center gap-2">
+      <select id="lvl-select" class="bg-[#282832] border border-[#383846] text-xs font-medium text-zinc-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#2f6bff] cursor-pointer"></select>
+    </div>
+
+    <!-- Compteurs (Points, Chrono, Score) -->
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <!-- Compteur de points d'ancrage -->
+      <div id="node-badge" class="flex items-center gap-1.5 bg-[#282832] border border-[#383846] px-2.5 py-1.5 rounded-lg" title="Points d'ancrage utilisés / Objectif idéal">
+        <span class="text-[11px] uppercase tracking-wider text-zinc-400 hidden sm:inline">Points</span>
+        <span id="node-count" class="mono font-bold text-xs sm:text-sm text-white">0</span>
+        <span class="text-zinc-500 text-xs">/</span>
+        <span id="node-target" class="mono font-bold text-xs sm:text-sm text-zinc-300">4</span>
+      </div>
+
+      <!-- Chronomètre -->
+      <div id="timer-badge" class="flex items-center gap-1.5 bg-[#282832] border border-[#383846] px-2.5 py-1.5 rounded-lg" title="Temps restant pour le bonus de rapidité">
+        <span class="text-xs">⏱</span>
+        <span id="timer-val" class="mono font-bold text-xs sm:text-sm text-white">01:10</span>
+      </div>
+
+      <!-- Score cumulé -->
+      <div class="hidden sm:flex items-center gap-1.5 bg-[#282832] border border-[#383846] px-3 py-1.5 rounded-lg">
+        <span class="text-[11px] uppercase tracking-wider text-zinc-400">Score</span>
+        <span id="total-score" class="mono font-bold text-sm text-emerald-400">0</span>
+      </div>
+
+      <!-- Bouton Préférences -->
+      <button id="btn-prefs" type="button" title="Préférences (Thème & Difficulté)" class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#282832] border border-[#383846] hover:border-zinc-500 text-xs font-medium text-zinc-200 transition cursor-pointer">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span class="hidden md:inline">Préférences</span>
+      </button>
+
+      <!-- Bouton Son -->
+      <button id="btn-sound" type="button" title="Activer/Couper le son" class="p-2 rounded-lg bg-[#282832] border border-[#383846] hover:border-zinc-500 text-xs cursor-pointer">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- ZONE PRINCIPALE (Canevas + Barre d'outils flottante + Consignes) -->
+  <main class="relative flex-1 min-h-0 flex overflow-hidden animated-backdrop">
+
+    <!-- Sphères lumineuses en dégradés qui flottent en arrière-plan -->
+    <div class="ambient-orbs" aria-hidden="true">
+      <div class="ambient-orb orb-1"></div>
+      <div class="ambient-orb orb-2"></div>
+      <div class="ambient-orb orb-3"></div>
+      <div class="ambient-orb orb-4"></div>
+    </div>
+
+    <!-- Palette d'outils flottante à gauche -->
+    <aside id="toolbar" class="absolute left-3 top-3 z-10 flex flex-col gap-2 bg-[#1f1f26]/95 backdrop-blur border border-[#32323e] p-2 rounded-2xl shadow-xl">
+      <button id="tool-direct" data-label="Sélection directe / Retouche (A)" class="btn-tool w-12 h-12 rounded-xl border border-transparent flex flex-col items-center justify-center gap-0.5 text-zinc-300">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l7.07 17 2.51-7.39L21 11.07z"/></svg>
+        <span class="text-[10px] font-bold">A</span>
+      </button>
+
+      <button id="tool-pen" data-label="Outil Plume (P)" class="btn-tool active w-12 h-12 rounded-xl border border-transparent flex flex-col items-center justify-center gap-0.5">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="4.1 19 7.7 5.6 13.3 5.6 17.6 9.8 17.6 15.4 4.1 19"/>
+          <line x1="4.1" y1="19" x2="10.5" y2="12.6"/>
+          <circle cx="11.6" cy="11.6" r="1.5"/>
+          <rect x="12.5" y="5.1" width="8" height="3" rx=".5" ry=".5" transform="translate(23.5 23) rotate(-135)"/>
+        </svg>
+        <span class="text-[10px] font-bold">P</span>
+      </button>
+
+      <button id="tool-penp" data-label="Ajouter un point d'ancrage (+)" class="btn-tool w-12 h-12 rounded-xl border border-transparent flex flex-col items-center justify-center gap-0.5 text-zinc-300">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="4.1 19 7.7 5.6 13.3 5.6 17.6 9.8 17.6 15.4 4.1 19"/>
+          <line x1="4.1" y1="19" x2="10.5" y2="12.6"/>
+          <circle cx="11.6" cy="11.6" r="1.5"/>
+          <rect x="12.5" y="5.1" width="8" height="3" rx=".5" ry=".5" transform="translate(23.5 23) rotate(-135)"/>
+          <line x1="19" y1="15.5" x2="19" y2="21.5"/>
+          <line x1="16" y1="18.5" x2="22" y2="18.5"/>
+        </svg>
+        <span class="text-[10px] font-bold">+</span>
+      </button>
+
+      <button id="tool-penm" data-label="Supprimer un point d'ancrage (−)" class="btn-tool w-12 h-12 rounded-xl border border-transparent flex flex-col items-center justify-center gap-0.5 text-zinc-300">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="4.1 19 7.7 5.6 13.3 5.6 17.6 9.8 17.6 15.4 4.1 19"/>
+          <line x1="4.1" y1="19" x2="10.5" y2="12.6"/>
+          <circle cx="11.6" cy="11.6" r="1.5"/>
+          <rect x="12.5" y="5.1" width="8" height="3" rx=".5" ry=".5" transform="translate(23.5 23) rotate(-135)"/>
+          <line x1="16" y1="18.5" x2="22" y2="18.5"/>
+        </svg>
+        <span class="text-[10px] font-bold">−</span>
+      </button>
+
+      <button id="tool-conv" data-label="Convertir le point d'ancrage (C)" class="btn-tool w-12 h-12 rounded-xl border border-transparent flex flex-col items-center justify-center gap-0.5 text-zinc-300">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 20 5 3 19 11"/>
+        </svg>
+        <span class="text-[10px] font-bold">C</span>
+      </button>
+
+      <div class="h-px bg-[#32323e] my-0.5"></div>
+
+      <button id="btn-hint-nodes" data-label="Afficher/Masquer les points idéaux du gabarit" class="btn-tool w-12 h-12 rounded-xl border border-transparent flex flex-col items-center justify-center gap-0.5 text-zinc-300">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span class="text-[10px] font-bold">Aide</span>
+      </button>
+
+      <button id="btn-undo" data-label="Annuler la dernière action (Ctrl+Z)" class="w-12 h-12 rounded-xl hover:bg-[#2a2a34] flex flex-col items-center justify-center gap-0.5 text-zinc-300 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/></svg>
+        <span class="text-[10px] font-bold">Undo</span>
+      </button>
+
+      <button id="btn-reset" data-label="Effacer le tracé et recommencer" class="w-12 h-12 rounded-xl hover:bg-rose-500/20 hover:text-rose-400 flex flex-col items-center justify-center gap-0.5 text-zinc-300 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        <span class="text-[10px] font-bold">Reset</span>
+      </button>
+
+      <div class="h-px bg-[#32323e] my-0.5"></div>
+
+      <button id="btn-zoom-in" data-label="Zoom avant (Ctrl +)" class="w-12 h-11 rounded-xl hover:bg-[#2a2a34] flex flex-col items-center justify-center text-zinc-300 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+
+      <button id="btn-zoom-out" data-label="Zoom arrière (Ctrl −)" class="w-12 h-11 rounded-xl hover:bg-[#2a2a34] flex flex-col items-center justify-center text-zinc-300 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+
+      <button id="btn-zoom-reset" data-label="Réinitialiser le zoom à 100 % (Ctrl+0)" class="w-12 h-10 rounded-xl hover:bg-[#2a2a34] flex items-center justify-center text-zinc-300 mono text-[11px] font-bold transition">
+        100%
+      </button>
+    </aside>
+
+    <!-- Infobulle dynamique retardée (1 seconde) -->
+    <div id="tool-tooltip" class="tool-tooltip"></div>
+
+    <!-- Carte de consigne flottante en haut à droite -->
+    <div id="lvl-card" class="absolute right-3 top-3 z-10 max-w-xs sm:max-w-sm bg-[#1f1f26]/95 backdrop-blur border border-[#32323e] p-3.5 rounded-xl shadow-xl">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <h2 id="lvl-title" class="font-bold text-sm text-white">1. L'Équerre Angulaire</h2>
+        <span id="live-acc-pill" class="mono text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">Précision : —</span>
+      </div>
+      <p id="lvl-desc" class="text-xs text-zinc-300 leading-relaxed mb-3">
+        Placez 4 points d'ancrage nets (clics simples sans glisser) aux sommets de la forme, puis fermez sur le point vert.
+      </p>
+      <div class="flex items-center gap-2">
+        <button id="btn-demo" type="button" title="Voir une démonstration animée de ce tracé" class="shrink-0 py-2 px-3 rounded-lg font-bold text-[11px] uppercase tracking-wider transition-all border border-[#2f6bff]/70 text-[#7aa2ff] hover:bg-[#2f6bff]/15 cursor-pointer">▶ Voir la démo</button>
+        <button id="btn-validate" disabled class="flex-1 min-w-0 py-2 px-3 rounded-lg font-bold text-xs uppercase tracking-wider transition-all bg-zinc-700 text-zinc-400 cursor-not-allowed">
+          Valider le tracé ✓
+        </button>
+      </div>
+    </div>
+
+    <!-- Canevas SVG interactif -->
+    <svg id="stage" viewBox="0 0 900 620" preserveAspectRatio="xMidYMid meet">
+      <g id="viewport">
+        <!-- Calque modèle cible -->
+        <g id="layer-target"></g>
+        <!-- Calque repères et guides -->
+        <g id="layer-guides"></g>
+        <!-- Calque tracé utilisateur -->
+        <g id="layer-user"></g>
+        <!-- Calque poignées de Bézier & nœuds -->
+        <g id="layer-ui"></g>
+        <!-- Calque démo animée -->
+        <g id="layer-demo" pointer-events="none"></g>
+      </g>
+    </svg>
+
+    <div id="demo-frame"><span>▶ MODE DÉMO — votre tracé est conservé</span></div>
+    <!-- Panneau de démonstration animée -->
+    <div id="demo-panel" style="display:none" class="demo-panel absolute bottom-3 left-1/2 z-20 w-[min(720px,calc(100%-1.5rem))] rounded-2xl border p-3.5 shadow-2xl">
+      <div id="demo-head" title="Glisser pour déplacer cette fenêtre" class="flex items-center justify-between gap-2 mb-1.5" style="cursor:grab">
+        <div class="flex items-center gap-2 min-w-0"><span class="demo-badge">▶ DÉMO</span><span id="demo-title" class="font-bold text-sm truncate"></span></div>
+        <div class="flex items-center gap-2"><span id="demo-count" class="mono text-[11px] opacity-70"></span><button id="demo-close" type="button" class="demo-btn" title="Fermer (Échap)">✕</button></div>
+      </div>
+      <div class="flex items-start gap-3">
+        <div id="demo-keys"></div>
+        <p id="demo-text" class="text-[13px] leading-snug flex-1 min-h-[2.6em]"></p>
+      </div>
+      <div id="demo-seg"></div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="demo-prev" type="button" class="demo-btn" title="Étape précédente (←)">⏮</button>
+        <button id="demo-play" type="button" class="demo-btn" title="Pause / lecture (Espace)">⏸</button>
+        <button id="demo-next" type="button" class="demo-btn" title="Étape suivante (→)">⏭</button>
+        <button id="demo-speed" type="button" class="demo-btn mono" title="Vitesse">1×</button>
+        <span class="flex-1"></span>
+        <button id="demo-replay" type="button" class="demo-btn">↺ Rejouer</button>
+        <button id="demo-try" type="button" class="demo-btn demo-primary">À mon tour ✓</button>
+      </div>
+    </div>
+
+    <!-- Barre d'astuces clavier en bas -->
+    <div id="status-bar" class="absolute bottom-3 left-3 right-3 sm:left-20 sm:right-auto bg-[#1f1f26]/90 backdrop-blur border border-[#32323e] px-3 py-1.5 rounded-lg text-[11px] text-zinc-300 pointer-events-none shadow-lg">
+      <strong>Plume (P) :</strong> Clic = point d’angle · Clic-glissé = courbe · <kbd class="px-1 py-0.5 bg-zinc-800 rounded text-[10px]">Alt</kbd> = briser la poignée · <kbd class="px-1 py-0.5 bg-zinc-800 rounded text-[10px]">Maj</kbd> = 45°
+    </div>
+  </main>
+
+  <!-- Canevas d'effets visuels de victoire (Confettis) -->
+  <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-[60]"></canvas>
+
+  <!-- MODALE DE RÉSULTAT DU NIVEAU -->
+  <div id="result-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#1f1f26] border border-[#383846] rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <span id="res-badge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400">Niveau Réussi !</span>
+        <div id="res-stars" class="text-xl tracking-widest">⭐⭐⭐</div>
+      </div>
+
+      <h3 id="res-title" class="text-xl font-extrabold text-white">Excellent contrôle vectoriel !</h3>
+
+      <div class="bg-[#16161c] border border-[#2c2c36] rounded-xl p-4 flex flex-col gap-2.5 text-sm">
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Précision du tracé</span>
+          <span id="res-acc" class="mono font-bold text-white">96.4 %</span>
+        </div>
+        <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+          <div id="res-acc-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 96%"></div>
+        </div>
+        <div class="flex justify-between pt-1">
+          <span class="text-zinc-400">Points d'ancrage utilisés</span>
+          <span id="res-nodes" class="mono font-bold text-emerald-400">4 / 4 (Idéal)</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-zinc-400">Bonus de rapidité</span>
+          <span id="res-time" class="mono font-bold text-sky-400">+320 pts</span>
+        </div>
+        <div class="h-px bg-[#2c2c36] my-1"></div>
+        <div class="flex justify-between text-base">
+          <span class="font-semibold text-zinc-200">Points gagnés</span>
+          <span id="res-points" class="mono font-extrabold text-emerald-400">+1 280 pts</span>
+        </div>
+      </div>
+
+      <p id="res-feedback" class="text-xs text-zinc-400 leading-relaxed"></p>
+
+      <div class="flex gap-2.5 pt-1">
+        <button id="btn-retry-modal" class="flex-1 py-2.5 px-4 rounded-xl border border-[#3e3e4e] bg-[#282832] hover:bg-[#32323f] font-semibold text-sm text-white transition">
+          Recommencer
+        </button>
+        <button id="btn-next-modal" class="flex-1 py-2.5 px-4 rounded-xl bg-[#2f6bff] hover:bg-[#2558d9] font-bold text-sm text-white shadow-lg shadow-blue-600/25 transition">
+          Niveau suivant →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE D'ACCUEIL / RÈGLES DU JEU -->
+  <div id="intro-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-[#1f1f26] border border-[#383846] rounded-2xl max-w-lg w-full p-6 sm:p-7 shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-[#2f6bff]/20 border border-[#2f6bff]/50 flex items-center justify-center text-[#5b8cff]">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="4.1 19 7.7 5.6 13.3 5.6 17.6 9.8 17.6 15.4 4.1 19"/>
+            <line x1="4.1" y1="19" x2="10.5" y2="12.6"/>
+            <circle cx="11.6" cy="11.6" r="1.5"/>
+            <rect x="12.5" y="5.1" width="8" height="3" rx=".5" ry=".5" transform="translate(23.5 23) rotate(-135)"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold text-white">Maîtrisez l'Outil Plume</h2>
+          <p class="text-xs text-zinc-400">24 défis progressifs autour des courbes de Bézier</p>
+        </div>
+      </div>
+
+      <div class="space-y-2.5 text-xs sm:text-sm text-zinc-300 leading-relaxed bg-[#16161c] p-4 rounded-xl border border-[#2c2c36]">
+        <p><strong class="text-white">🎯 Objectif :</strong> Reproduisez fidèlement le gabarit en utilisant <strong>le moins de points d'ancrage possible</strong> et en contrôlant la tension des poignées.</p>
+        <p><strong class="text-white">🖱️ Clic simple :</strong> Crée un sommet anguleux net.</p>
+        <p><strong class="text-white">➰ Clic + Glisser :</strong> Étire deux poignées symétriques pour former une courbe lisse.</p>
+        <p><strong class="text-white">⚡ Touche Alt (Option) :</strong> Casse la symétrie des poignées pour créer un angle vif entre deux courbes.</p>
+        <p><strong class="text-white">⬜ Flèche Blanche (A) :</strong> Permet de retoucher n'importe quel point ou poignée avant de valider.</p>
+      </div>
+
+      <button id="btn-start-game" class="w-full py-3 rounded-xl bg-[#2f6bff] hover:bg-[#2558d9] font-bold text-sm text-white shadow-lg shadow-blue-600/30 transition">
+        Commencer le Défi
+      </button>
+    </div>
+  </div>
+
+  <!-- MODALE DES PRÉFÉRENCES -->
+  <div id="prefs-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-[70]">
+    <div id="prefs-dialog" class="bg-[#1f1f26] border border-[#383846] rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-5 relative z-10">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-[#2f6bff]/15 border border-[#2f6bff]/40 flex items-center justify-center text-[#5b8cff]">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-lg font-extrabold text-white">Préférences</h2>
+            <p class="text-xs text-zinc-400">Apparence et rythme du défi</p>
+          </div>
+        </div>
+        <button id="btn-prefs-close" type="button" class="w-8 h-8 rounded-lg bg-[#282832] border border-[#383846] text-zinc-400 hover:text-white flex items-center justify-center text-sm cursor-pointer">✕</button>
+      </div>
+
+      <!-- Choix du thème -->
+      <div class="flex flex-col gap-2">
+        <label class="text-xs font-bold uppercase tracking-wider text-zinc-400">Couleur du thème</label>
+        <div class="grid grid-cols-3 gap-2" id="pref-theme-group">
+          <button type="button" data-theme-opt="light" class="pref-opt-theme py-2.5 px-3 rounded-xl border border-[#383846] bg-[#282832] text-xs font-semibold text-zinc-300 transition flex flex-col items-center gap-1">
+            <span>☀️</span>
+            <span>Pâle</span>
+          </button>
+          <button type="button" data-theme-opt="dark" class="pref-opt-theme py-2.5 px-3 rounded-xl border border-[#383846] bg-[#282832] text-xs font-semibold text-zinc-300 transition flex flex-col items-center gap-1">
+            <span>🌙</span>
+            <span>Foncé</span>
+          </button>
+          <button type="button" data-theme-opt="auto" class="pref-opt-theme py-2.5 px-3 rounded-xl border border-[#383846] bg-[#282832] text-xs font-semibold text-zinc-300 transition flex flex-col items-center gap-1">
+            <span>💻</span>
+            <span>Automatique</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Choix du niveau de difficulté -->
+      <div class="flex flex-col gap-2">
+        <label class="text-xs font-bold uppercase tracking-wider text-zinc-400">Niveau de difficulté (Chrono)</label>
+        <div class="flex flex-col gap-2" id="pref-diff-group">
+          <button type="button" data-diff-opt="beginner" class="pref-opt-diff p-3 rounded-xl border border-[#383846] bg-[#282832] text-left transition flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-white">🌱 Débutant</div>
+              <div class="text-[11px] text-zinc-400">Aucune limite de temps — entraînement libre</div>
+            </div>
+            <span class="mono text-xs font-bold text-emerald-400">∞</span>
+          </button>
+          <button type="button" data-diff-opt="intermediate" class="pref-opt-diff p-3 rounded-xl border border-[#383846] bg-[#282832] text-left transition flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-white">⚡ Intermédiaire</div>
+              <div class="text-[11px] text-zinc-400">Chrono standard équilibré (par défaut)</div>
+            </div>
+            <span class="mono text-xs font-bold text-amber-400">100 %</span>
+          </button>
+          <button type="button" data-diff-opt="expert" class="pref-opt-diff p-3 rounded-xl border border-[#383846] bg-[#282832] text-left transition flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-white">🔥 Expert</div>
+              <div class="text-[11px] text-zinc-400">Moitié du temps d'intermédiaire</div>
+            </div>
+            <span class="mono text-xs font-bold text-rose-400">50 %</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 pt-1">
+        <button id="btn-prefs-cancel" type="button" class="flex-1 py-2.5 px-4 rounded-xl border border-[#3e3e4e] bg-[#282832] hover:bg-[#32323f] font-semibold text-sm text-white transition cursor-pointer">
+          Annuler
+        </button>
+        <button id="btn-prefs-save" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-[#2f6bff] hover:bg-[#2558d9] font-bold text-sm text-white shadow-lg shadow-blue-600/25 transition cursor-pointer">
+          Appliquer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION DES NIVEAUX (Modèles vectoriels avec courbes de Bézier)
+    // =========================================================================
+    const LEVELS = [
+      {
+        id: 1,
+        title: "1. L'Équerre Angulaire",
+        desc: "Cliquez librement sur les 4 sommets du tracé sans glisser pour former des droites nettes, puis fermez sur votre premier point.",
+        color: { stroke: "rgba(244, 146, 0, 0.30)", dash: "rgba(244, 146, 0, 0.75)", fill: "rgba(244, 146, 0, 0.07)", hex: "#f49200" },
+        idealNodes: 4,
+        timeLimit: 70,
+        closed: true,
+        nodes: [
+          { x: 450, y: 150 },
+          { x: 640, y: 440 },
+          { x: 450, y: 370 },
+          { x: 260, y: 440 }
+        ]
+      },
+      {
+        id: 2,
+        title: "2. L'Arche Parfaite",
+        desc: "Placez 2 points aux angles de la base (clics simples) et 1 point au sommet en cliquant-glissant pour étirer les poignées.",
+        color: { stroke: "rgba(16, 185, 129, 0.30)", dash: "rgba(16, 185, 129, 0.75)", fill: "rgba(16, 185, 129, 0.07)", hex: "#10b981" },
+        idealNodes: 3,
+        timeLimit: 90,
+        closed: true,
+        nodes: [
+          { x: 260, y: 440, ho: { x: 260, y: 285 } },
+          { x: 450, y: 160, hi: { x: 345, y: 160 }, ho: { x: 555, y: 160 } },
+          { x: 640, y: 440, hi: { x: 640, y: 285 } }
+        ]
+      },
+      {
+        id: 3,
+        title: "3. Le Cercle en 4 Points",
+        desc: "Un cercle parfait se trace en 4 points n'importe où sur le contour (idéalement aux points cardinaux) en étirant les tangentes.",
+        color: { stroke: "rgba(6, 182, 212, 0.30)", dash: "rgba(6, 182, 212, 0.75)", fill: "rgba(6, 182, 212, 0.07)", hex: "#06b6d4" },
+        idealNodes: 4,
+        timeLimit: 100,
+        closed: true,
+        nodes: [
+          { x: 450, y: 120, hi: { x: 362, y: 120 }, ho: { x: 538, y: 120 } },
+          { x: 610, y: 280, hi: { x: 610, y: 192 }, ho: { x: 610, y: 368 } },
+          { x: 450, y: 440, hi: { x: 538, y: 440 }, ho: { x: 362, y: 440 } },
+          { x: 290, y: 280, hi: { x: 290, y: 368 }, ho: { x: 290, y: 192 } }
+        ]
+      },
+      {
+        id: 4,
+        title: "4. La Vague Sinusoïdale (Ouverte)",
+        desc: "Tracé ouvert en 5 points : 3 points principaux (début, centre, fin) plus 2 points d’inflexion là où la courbe change de sens. Étirez les poignées en suivant la vague, puis appuyez sur Entrée pour terminer.",
+        color: { stroke: "rgba(168, 85, 247, 0.32)", dash: "rgba(168, 85, 247, 0.80)", fill: "none", hex: "#a855f7" },
+        idealNodes: 5,
+        timeLimit: 100,
+        closed: false,
+        nodes: [
+          { x: 210, y: 330, ho: { x: 280, y: 160 } },
+          { x: 450, y: 330, hi: { x: 370, y: 490 }, ho: { x: 530, y: 170 } },
+          { x: 690, y: 330, hi: { x: 620, y: 500 } }
+        ]
+      },
+      {
+        id: 5,
+        title: "5. La Goutte d'Eau (Tangente brisée)",
+        desc: "La pointe supérieure est un angle vif entre deux courbes ! Utilisez Alt + glisser au sommet pour orienter la poignée sortante indépendamment. Comptez aussi les 2 points d’inflexion (◇) : 6 points d’ancrage au total.",
+        color: { stroke: "rgba(236, 72, 153, 0.30)", dash: "rgba(236, 72, 153, 0.75)", fill: "rgba(236, 72, 153, 0.07)", hex: "#ec4899" },
+        idealNodes: 6,
+        timeLimit: 120,
+        closed: true,
+        nodes: [
+          { x: 450, y: 105, hi: { x: 422, y: 190 }, ho: { x: 478, y: 190 } },
+          { x: 575, y: 330, hi: { x: 575, y: 255 }, ho: { x: 575, y: 400 } },
+          { x: 450, y: 455, hi: { x: 518, y: 455 }, ho: { x: 382, y: 455 } },
+          { x: 325, y: 330, hi: { x: 325, y: 400 }, ho: { x: 325, y: 255 } }
+        ]
+      },
+      {
+        id: 6,
+        title: "6. Le Cœur Symétrique",
+        desc: "Maîtrisez la touche Alt (Option) sur le creux supérieur et la pointe inférieure pour briser les tangentes et créer des lobes généreux. Comptez aussi les 2 points d’inflexion (◇) : 6 points d’ancrage au total.",
+        color: { stroke: "rgba(244, 63, 94, 0.30)", dash: "rgba(244, 63, 94, 0.75)", fill: "rgba(244, 63, 94, 0.07)", hex: "#f43f5e" },
+        idealNodes: 6,
+        timeLimit: 140,
+        closed: true,
+        nodes: [
+          { x: 450, y: 205, hi: { x: 425, y: 140 }, ho: { x: 475, y: 140 } },
+          { x: 620, y: 225, hi: { x: 585, y: 120 }, ho: { x: 640, y: 320 } },
+          { x: 450, y: 450, hi: { x: 515, y: 395 }, ho: { x: 385, y: 395 } },
+          { x: 280, y: 225, hi: { x: 260, y: 320 }, ho: { x: 315, y: 120 } }
+        ]
+      },
+      {
+        id: 7,
+        title: "7. L'Étoile Incurvée",
+        desc: "4 sommets avec courbes rentrantes. Cliquez-glissez sur chaque pointe en cassant les poignées avec Alt pour creuser les flancs.",
+        color: { stroke: "rgba(234, 179, 8, 0.30)", dash: "rgba(234, 179, 8, 0.75)", fill: "rgba(234, 179, 8, 0.07)", hex: "#eab308" },
+        idealNodes: 4,
+        timeLimit: 150,
+        closed: true,
+        nodes: [
+          { x: 450, y: 100, hi: { x: 425, y: 215 }, ho: { x: 475, y: 215 } },
+          { x: 655, y: 285, hi: { x: 530, y: 260 }, ho: { x: 530, y: 310 } },
+          { x: 450, y: 465, hi: { x: 475, y: 355 }, ho: { x: 425, y: 355 } },
+          { x: 245, y: 285, hi: { x: 370, y: 310 }, ho: { x: 370, y: 260 } }
+        ]
+      },
+      {
+        id: 8,
+        title: "8. La Boucle Typographique « S »",
+        desc: "Tracez cette courbe en S épaisse avec un minimum de points (5 à 7 points) et ajustez vos tangentes avec l'outil Retouche (A).",
+        color: { stroke: "rgba(20, 184, 166, 0.32)", dash: "rgba(20, 184, 166, 0.80)", fill: "none", hex: "#14b8a6" },
+        idealNodes: 5,
+        timeLimit: 180,
+        closed: false,
+        nodes: [
+          { x: 545, y: 175, ho: { x: 485, y: 120 } },
+          { x: 365, y: 205, hi: { x: 375, y: 130 }, ho: { x: 355, y: 280 } },
+          { x: 455, y: 315, hi: { x: 405, y: 295 }, ho: { x: 510, y: 335 } },
+          { x: 540, y: 425, hi: { x: 555, y: 360 }, ho: { x: 525, y: 495 } },
+          { x: 345, y: 445, hi: { x: 415, y: 505 } }
+        ]
+      },
+      {
+        id: 9,
+        title: "9. La Feuille Végétale",
+        desc: "Deux pointes effilées reliées par deux courbes harmonieuses en amande. Posez uniquement 2 points d'ancrage et utilisez Alt pour briser les poignées aux extrémités.",
+        color: { stroke: "rgba(132, 204, 22, 0.30)", dash: "rgba(132, 204, 22, 0.78)", fill: "rgba(132, 204, 22, 0.07)", hex: "#84cc16" },
+        idealNodes: 2,
+        timeLimit: 100,
+        closed: true,
+        nodes: [
+          { x: 250, y: 410, hi: { x: 430, y: 455 }, ho: { x: 280, y: 215 } },
+          { x: 650, y: 170, hi: { x: 465, y: 125 }, ho: { x: 615, y: 365 } }
+        ]
+      },
+      {
+        id: 10,
+        title: "10. Le Croissant de Lune",
+        desc: "Deux arcs purs rejoignant des cornes fines : placez un point sur chaque pointe (en cassant les poignées avec Alt) et un point au milieu de chaque arc.",
+        color: { stroke: "rgba(99, 102, 241, 0.30)", dash: "rgba(99, 102, 241, 0.78)", fill: "rgba(99, 102, 241, 0.08)", hex: "#6366f1" },
+        idealNodes: 4,
+        timeLimit: 130,
+        closed: true,
+        nodes: [
+          { x: 540, y: 125, hi: { x: 455, y: 165 }, ho: { x: 355, y: 115 } },
+          { x: 285, y: 295, hi: { x: 285, y: 195 }, ho: { x: 285, y: 395 } },
+          { x: 540, y: 465, hi: { x: 355, y: 475 }, ho: { x: 455, y: 425 } },
+          { x: 415, y: 295, hi: { x: 415, y: 365 }, ho: { x: 415, y: 225 } }
+        ]
+      },
+      {
+        id: 11,
+        title: "11. Le Nuage Cotonneux",
+        desc: "Tracez une base bien plate puis enchaînez les trois dômes arrondis du nuage en cassant les poignées avec Alt (Option) dans chaque creux.",
+        color: { stroke: "rgba(56, 189, 248, 0.30)", dash: "rgba(56, 189, 248, 0.78)", fill: "rgba(56, 189, 248, 0.07)", hex: "#38bdf8" },
+        idealNodes: 4,
+        timeLimit: 150,
+        closed: true,
+        nodes: [
+          { x: 260, y: 405, ho: { x: 185, y: 405 } },
+          { x: 325, y: 265, hi: { x: 205, y: 285 }, ho: { x: 345, y: 150 } },
+          { x: 545, y: 255, hi: { x: 485, y: 140 }, ho: { x: 615, y: 235 } },
+          { x: 635, y: 405, hi: { x: 705, y: 345 } }
+        ]
+      },
+      {
+        id: 12,
+        title: "12. Le Signe Infini (Lemniscate)",
+        desc: "Une boucle symétrique parfaite avec deux points d'inflexion au croisement central. Placez 4 points aux extrémités gauche, droite et aux croisements.",
+        color: { stroke: "rgba(249, 115, 22, 0.30)", dash: "rgba(249, 115, 22, 0.78)", fill: "none", hex: "#f97316" },
+        idealNodes: 4,
+        timeLimit: 160,
+        closed: true,
+        nodes: [
+          { x: 235, y: 295, hi: { x: 235, y: 375 }, ho: { x: 235, y: 215 } },
+          { x: 450, y: 295, hi: { x: 375, y: 185 }, ho: { x: 525, y: 405 } },
+          { x: 665, y: 295, hi: { x: 665, y: 375 }, ho: { x: 665, y: 215 } },
+          { x: 450, y: 295, hi: { x: 525, y: 185 }, ho: { x: 375, y: 405 } }
+        ]
+      },
+      {
+        id: 13,
+        title: "13. La Flamme Organique",
+        desc: "Une flamme élancée et asymétrique : utilisez Alt sur la pointe principale et la flammèche latérale pour creuser les courbes en S. Comptez aussi le point d’inflexion (◇) : 6 points d’ancrage au total.",
+        color: { stroke: "rgba(239, 68, 68, 0.30)", dash: "rgba(239, 68, 68, 0.78)", fill: "rgba(239, 68, 68, 0.08)", hex: "#ef4444" },
+        idealNodes: 6,
+        timeLimit: 170,
+        closed: true,
+        nodes: [
+          { x: 475, y: 95, hi: { x: 410, y: 175 }, ho: { x: 455, y: 195 } },
+          { x: 580, y: 345, hi: { x: 550, y: 245 }, ho: { x: 590, y: 425 } },
+          { x: 445, y: 465, hi: { x: 525, y: 465 }, ho: { x: 355, y: 465 } },
+          { x: 335, y: 270, hi: { x: 300, y: 390 }, ho: { x: 355, y: 315 } },
+          { x: 395, y: 295, hi: { x: 375, y: 335 }, ho: { x: 390, y: 215 } }
+        ]
+      },
+      {
+        id: 14,
+        title: "14. La Spirale Volute (Défi Ultime)",
+        desc: "Enroulement harmonieux en 6 points : contrôlez la diminution régulière de vos tangentes vers le centre.",
+        color: { stroke: "rgba(217, 70, 239, 0.32)", dash: "rgba(217, 70, 239, 0.80)", fill: "none", hex: "#d946ef" },
+        idealNodes: 6,
+        timeLimit: 200,
+        closed: false,
+        nodes: [
+          { x: 245, y: 310, ho: { x: 245, y: 185 } },
+          { x: 455, y: 130, hi: { x: 340, y: 130 }, ho: { x: 570, y: 130 } },
+          { x: 645, y: 305, hi: { x: 645, y: 205 }, ho: { x: 645, y: 405 } },
+          { x: 465, y: 460, hi: { x: 565, y: 460 }, ho: { x: 375, y: 460 } },
+          { x: 345, y: 325, hi: { x: 345, y: 400 }, ho: { x: 345, y: 260 } },
+          { x: 465, y: 245, hi: { x: 400, y: 245 } }
+        ]
+      },
+      {
+        id: 15,
+        title: "15. La Tasse de Café",
+        desc: "Tracez le rebord supérieur plat, les parois arrondies de la tasse et l'anse latérale en brisant les tangentes avec Alt. Placez un point de tangence au sommet de l’anse : 7 points d’ancrage au total.",
+        color: { stroke: "rgba(217, 119, 6, 0.32)", dash: "rgba(217, 119, 6, 0.80)", fill: "rgba(217, 119, 6, 0.08)", hex: "#d97706" },
+        idealNodes: 7,
+        timeLimit: 140,
+        closed: true,
+        nodes: [
+          { x: 290, y: 185 },
+          { x: 530, y: 185 },
+          { x: 530, y: 225, ho: { x: 586, y: 220 } },
+          { x: 613, y: 282, hi: { x: 613, y: 250 }, ho: { x: 613, y: 315 } },
+          { x: 520, y: 345, hi: { x: 582, y: 350 }, ho: { x: 500, y: 435 } },
+          { x: 410, y: 440, hi: { x: 465, y: 440 }, ho: { x: 355, y: 440 } },
+          { x: 290, y: 185, hi: { x: 290, y: 365 } }
+        ]
+      },
+      {
+        id: 16,
+        title: "16. Le Poisson Profilé",
+        desc: "Un corps fuselé terminé par une nageoire caudale en angle : utilisez Alt aux jonctions de la queue pour passer d'une courbe fluide à des segments nets.",
+        color: { stroke: "rgba(14, 165, 233, 0.30)", dash: "rgba(14, 165, 233, 0.78)", fill: "rgba(14, 165, 233, 0.08)", hex: "#0ea5e9" },
+        idealNodes: 6,
+        timeLimit: 150,
+        closed: true,
+        nodes: [
+          { x: 220, y: 295, hi: { x: 295, y: 385 }, ho: { x: 295, y: 205 } },
+          { x: 545, y: 270, hi: { x: 455, y: 180 } },
+          { x: 675, y: 195 },
+          { x: 630, y: 295 },
+          { x: 675, y: 395 },
+          { x: 545, y: 320, ho: { x: 455, y: 410 } }
+        ]
+      },
+      {
+        id: 17,
+        title: "17. Le Bonhomme de Neige",
+        desc: "Deux boules superposées : placez des points aux étranglements des hanches et brisez les poignées avec Alt (Option) pour passer de la tête au ventre.",
+        color: { stroke: "rgba(148, 163, 184, 0.34)", dash: "rgba(226, 232, 240, 0.85)", fill: "rgba(226, 232, 240, 0.08)", hex: "#e2e8f0" },
+        idealNodes: 6,
+        timeLimit: 160,
+        closed: true,
+        nodes: [
+          { x: 450, y: 110, hi: { x: 390, y: 110 }, ho: { x: 510, y: 110 } },
+          { x: 505, y: 225, hi: { x: 535, y: 170 }, ho: { x: 595, y: 265 } },
+          { x: 450, y: 470, hi: { x: 585, y: 470 }, ho: { x: 315, y: 470 } },
+          { x: 395, y: 225, hi: { x: 305, y: 265 }, ho: { x: 365, y: 170 } }
+        ]
+      },
+      {
+        id: 18,
+        title: "18. Le Chandail",
+        desc: "Combinaison d'angles droits (manches, ourlet) et d'une encolure creusée : utilisez Alt aux épaules pour courber le col sans déformer les manches.",
+        color: { stroke: "rgba(52, 211, 153, 0.30)", dash: "rgba(52, 211, 153, 0.78)", fill: "rgba(52, 211, 153, 0.07)", hex: "#34d399" },
+        idealNodes: 10,
+        timeLimit: 170,
+        closed: true,
+        nodes: [
+          { x: 390, y: 145, ho: { x: 425, y: 195 } },
+          { x: 510, y: 145, hi: { x: 475, y: 195 } },
+          { x: 665, y: 215 },
+          { x: 625, y: 285 },
+          { x: 555, y: 255 },
+          { x: 555, y: 455 },
+          { x: 345, y: 455 },
+          { x: 345, y: 255 },
+          { x: 275, y: 285 },
+          { x: 235, y: 215 }
+        ]
+      },
+      {
+        id: 19,
+        title: "19. La Chauve-Souris",
+        desc: "Enchaînez les oreilles pointues et les festons échancrés sous les ailes en cassant systématiquement les poignées avec Alt (Option). Comptez aussi les 2 points d’inflexion (◇) : 14 points d’ancrage au total.",
+        color: { stroke: "rgba(167, 139, 250, 0.32)", dash: "rgba(167, 139, 250, 0.80)", fill: "rgba(167, 139, 250, 0.08)", hex: "#a78bfa" },
+        idealNodes: 14,
+        timeLimit: 210,
+        closed: true,
+        nodes: [
+          { x: 450, y: 225 },
+          { x: 472, y: 175 },
+          { x: 492, y: 225, ho: { x: 565, y: 155 } },
+          { x: 715, y: 205, hi: { x: 645, y: 155 }, ho: { x: 665, y: 265 } },
+          { x: 615, y: 345, hi: { x: 675, y: 305 }, ho: { x: 575, y: 305 } },
+          { x: 515, y: 355, hi: { x: 545, y: 305 }, ho: { x: 485, y: 325 } },
+          { x: 450, y: 395, hi: { x: 465, y: 355 }, ho: { x: 435, y: 355 } },
+          { x: 385, y: 355, hi: { x: 415, y: 325 }, ho: { x: 355, y: 305 } },
+          { x: 285, y: 345, hi: { x: 325, y: 305 }, ho: { x: 225, y: 305 } },
+          { x: 185, y: 205, hi: { x: 235, y: 265 }, ho: { x: 255, y: 155 } },
+          { x: 408, y: 225, hi: { x: 335, y: 155 } },
+          { x: 428, y: 175 }
+        ]
+      },
+      {
+        id: 20,
+        title: "20. La Couronne Royale",
+        desc: "Alternez les pointes aiguës et les creux arrondis entre chaque fleuron à l'aide de la touche Alt (Option).",
+        color: { stroke: "rgba(250, 204, 21, 0.34)", dash: "rgba(250, 204, 21, 0.85)", fill: "rgba(250, 204, 21, 0.08)", hex: "#facc15" },
+        idealNodes: 9,
+        timeLimit: 190,
+        closed: true,
+        nodes: [
+          { x: 265, y: 420 },
+          { x: 225, y: 215, ho: { x: 247, y: 255 } },
+          { x: 335, y: 305, hi: { x: 280, y: 315 }, ho: { x: 390, y: 295 } },
+          { x: 450, y: 155, hi: { x: 426, y: 211 }, ho: { x: 474, y: 211 } },
+          { x: 565, y: 305, hi: { x: 510, y: 295 }, ho: { x: 620, y: 315 } },
+          { x: 675, y: 215, hi: { x: 653, y: 255 } },
+          { x: 635, y: 420 }
+        ]
+      },
+      {
+        id: 21,
+        title: "21. Le Cactus Saguaro",
+        desc: "Tracez le tronc central et les deux bras latéraux arrondis du cactus en plaçant un point de tangence au sommet de chaque demi-cercle.",
+        color: { stroke: "rgba(34, 197, 94, 0.34)", dash: "rgba(34, 197, 94, 0.85)", fill: "rgba(34, 197, 94, 0.08)", hex: "#22c55e" },
+        idealNodes: 15,
+        timeLimit: 200,
+        closed: true,
+        nodes: [
+          { x: 412, y: 475 },
+          { x: 412, y: 315, ho: { x: 325, y: 325 } },
+          { x: 320, y: 215, hi: { x: 320, y: 275 }, ho: { x: 320, y: 202 } },
+          { x: 344, y: 191, hi: { x: 331, y: 191 }, ho: { x: 357, y: 191 } },
+          { x: 368, y: 215, hi: { x: 368, y: 202 }, ho: { x: 368, y: 255 } },
+          { x: 412, y: 268, hi: { x: 382, y: 270 } },
+          { x: 412, y: 145, ho: { x: 412, y: 124 } },
+          { x: 450, y: 107, hi: { x: 429, y: 107 }, ho: { x: 471, y: 107 } },
+          { x: 488, y: 145, hi: { x: 488, y: 124 } },
+          { x: 488, y: 245, ho: { x: 518, y: 247 } },
+          { x: 532, y: 192, hi: { x: 532, y: 232 }, ho: { x: 532, y: 179 } },
+          { x: 556, y: 168, hi: { x: 543, y: 168 }, ho: { x: 569, y: 168 } },
+          { x: 580, y: 192, hi: { x: 580, y: 179 }, ho: { x: 580, y: 252 } },
+          { x: 488, y: 292, hi: { x: 575, y: 302 } },
+          { x: 488, y: 475 }
+        ]
+      },
+      {
+        id: 22,
+        title: "22. L'Amphore Antique",
+        desc: "Un vase galbé aux courbes en S inversées : surveillez les points d'inflexion sur les flancs et les anses latérales.",
+        color: { stroke: "rgba(251, 113, 133, 0.34)", dash: "rgba(251, 113, 133, 0.85)", fill: "rgba(251, 113, 133, 0.08)", hex: "#fb7185" },
+        idealNodes: 10,
+        timeLimit: 210,
+        closed: true,
+        nodes: [
+          { x: 385, y: 135, hi: { x: 386, y: 150 } },
+          { x: 515, y: 135, ho: { x: 514, y: 150 } },
+          { x: 495, y: 195, hi: { x: 495, y: 165 }, ho: { x: 625, y: 215 } },
+          { x: 545, y: 345, hi: { x: 625, y: 285 }, ho: { x: 530, y: 415 } },
+          { x: 505, y: 465, hi: { x: 505, y: 440 } },
+          { x: 395, y: 465, ho: { x: 395, y: 440 } },
+          { x: 355, y: 345, hi: { x: 370, y: 415 }, ho: { x: 275, y: 285 } },
+          { x: 405, y: 195, hi: { x: 275, y: 215 }, ho: { x: 405, y: 165 } }
+        ]
+      },
+      {
+        id: 23,
+        title: "23. La Note Double (Croches)",
+        desc: "Reliez la barre supérieure inclinée aux deux hampes verticales et tracez les deux têtes de notes ovales bien arrondies.",
+        color: { stroke: "rgba(96, 165, 250, 0.36)", dash: "rgba(96, 165, 250, 0.88)", fill: "rgba(96, 165, 250, 0.08)", hex: "#60a5fa" },
+        idealNodes: 12,
+        timeLimit: 220,
+        closed: true,
+        nodes: [
+          { x: 375, y: 165 },
+          { x: 605, y: 110 },
+          { x: 605, y: 365, ho: { x: 605, y: 405 } },
+          { x: 545, y: 438, hi: { x: 585, y: 432 }, ho: { x: 500, y: 445 } },
+          { x: 475, y: 392, hi: { x: 472, y: 422 }, ho: { x: 478, y: 358 } },
+          { x: 545, y: 332, hi: { x: 502, y: 336 }, ho: { x: 572, y: 330 } },
+          { x: 583, y: 342, hi: { x: 573, y: 334 } },
+          { x: 583, y: 170 },
+          { x: 398, y: 215 },
+          { x: 398, y: 420, ho: { x: 398, y: 460 } },
+          { x: 338, y: 493, hi: { x: 378, y: 487 }, ho: { x: 293, y: 500 } },
+          { x: 268, y: 447, hi: { x: 265, y: 477 }, ho: { x: 271, y: 413 } },
+          { x: 338, y: 387, hi: { x: 295, y: 391 }, ho: { x: 365, y: 385 } },
+          { x: 375, y: 397, hi: { x: 365, y: 389 } }
+        ]
+      },
+      {
+        id: 24,
+        title: "24. Le Papillon (Précision Chirurgicale 3 px)",
+        desc: "Épreuve finale avec un gabarit ultra-fin de 3 pixels : maîtrisez chaque lobe d'aile et brisez les tangentes avec Alt pour une précision chirurgicale.",
+        color: { stroke: "rgba(244, 146, 0, 0.45)", dash: "rgba(244, 146, 0, 0.92)", fill: "rgba(244, 146, 0, 0.09)", hex: "#f49200" },
+        idealNodes: 11,
+        timeLimit: 240,
+        closed: true,
+        nodes: [
+          { x: 470, y: 235, ho: { x: 545, y: 115 } },
+          { x: 685, y: 175, hi: { x: 645, y: 115 }, ho: { x: 695, y: 245 } },
+          { x: 595, y: 305, hi: { x: 655, y: 295 }, ho: { x: 675, y: 355 } },
+          { x: 545, y: 455, hi: { x: 645, y: 445 }, ho: { x: 485, y: 435 } },
+          { x: 465, y: 375, hi: { x: 472, y: 395 } },
+          { x: 450, y: 405 },
+          { x: 435, y: 375, ho: { x: 428, y: 395 } },
+          { x: 355, y: 455, hi: { x: 415, y: 435 }, ho: { x: 255, y: 445 } },
+          { x: 305, y: 305, hi: { x: 225, y: 355 }, ho: { x: 245, y: 295 } },
+          { x: 215, y: 175, hi: { x: 205, y: 245 }, ho: { x: 255, y: 115 } },
+          { x: 430, y: 235, hi: { x: 355, y: 115 } }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // ÉTAT DU JEU ET AUDIO
+    // =========================================================================
+    const $ = s => document.querySelector(s);
+    let svg = null;
+    let viewport = null;
+    let LTarget = null;
+    let LGuides = null;
+    let LUser = null;
+    let LUi = null;
+
+    function initDomRefs() {
+      svg = $('#stage');
+      viewport = $('#viewport');
+      LTarget = $('#layer-target');
+      LGuides = $('#layer-guides');
+      LUser = $('#layer-user');
+      LUi = $('#layer-ui');
+    }
+
+    let levelIdx = 0;
+    let totalScore = 0;
+    let soundOn = true;
+    let showTargetNodes = false;
+
+    // Préférences utilisateur (Thème & Difficulté)
+    let prefTheme = 'auto'; // 'light' | 'dark' | 'auto'
+    let prefDifficulty = 'intermediate'; // 'beginner' | 'intermediate' | 'expert'
+    try {
+      const savedPrefs = JSON.parse(localStorage.getItem('plumeMasterPrefs') || '{}');
+      if (['light', 'dark', 'auto'].includes(savedPrefs.theme)) prefTheme = savedPrefs.theme;
+      if (['beginner', 'intermediate', 'expert'].includes(savedPrefs.difficulty)) prefDifficulty = savedPrefs.difficulty;
+    } catch (e) {}
+
+    function applyThemePreference(mode) {
+      const root = document.documentElement;
+      const effectiveLight = mode === 'light' || (mode === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+      root.classList.toggle('theme-light', effectiveLight);
+    }
+
+    function getLevelEffectiveTime(lvl) {
+      if (prefDifficulty === 'beginner') return Infinity;
+      if (prefDifficulty === 'expert') return Math.max(10, Math.round(lvl.timeLimit / 2));
+      return lvl.timeLimit;
+    }
+
+    applyThemePreference(prefTheme);
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+        if (prefTheme === 'auto') applyThemePreference('auto');
+      });
+    }
+
+    // État du zoom et panoramique (Viewport)
+    let zoomLevel = 1;
+    let panX = 0;
+    let panY = 0;
+    let spacePressed = false;
+    let panDrag = null;
+
+    // État du tracé utilisateur
+    let userPath = { nodes: [], closed: false };
+    let tool = 'pen';
+    let isDrawing = true;
+    let drag = null;
+    let mouse = { x: 450, y: 310 };
+    let selectedNodeIdx = -1;
+    let undoStack = [];
+
+    // Encouragements instantanés sur points stratégiques
+    let matchedTargets = new Set();
+    let encouragementToast = null; // { x, y, text, tone }
+    let encouragementTimer = null;
+    let praiseCycleIdx = 0;
+    const PRAISE_WORDS = ["Parfait !", "Génial !", "Super !"];
+
+    function triggerStrategicFeedback(pt) {
+      const lvl = LEVELS[levelIdx];
+      if (!lvl || !lvl.nodes) return;
+      const hitRadius = 32 / (zoomLevel || 1);
+      let bestIdx = -1;
+      let bestDist = hitRadius;
+      lvl.nodes.forEach((tn, idx) => {
+        if (matchedTargets.has(idx)) return;
+        const d = Math.hypot(tn.x - pt.x, tn.y - pt.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          bestIdx = idx;
+        }
+      });
+
+      const isFirstPoint = userPath.nodes.length === 1;
+      if (bestIdx === -1 && !isFirstPoint) return;
+
+      if (bestIdx !== -1) matchedTargets.add(bestIdx);
+      const label = isFirstPoint ? "Bon départ !" : PRAISE_WORDS[praiseCycleIdx++ % PRAISE_WORDS.length];
+      encouragementToast = {
+        x: pt.x,
+        y: pt.y,
+        text: label,
+        tone: isFirstPoint ? 'start' : 'step'
+      };
+      clearTimeout(encouragementTimer);
+      encouragementTimer = setTimeout(() => {
+        encouragementToast = null;
+        render();
+      }, 1700);
+    }
+
+    // Chronomètre
+    let timeLeft = 70;
+    let timerInterval = null;
+    let gameActive = false;
+    let lastAttemptPassed = false;
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec)) return '∞';
+      const mins = Math.floor(sec / 60);
+      const secs = sec % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function updateTimerDisplay() {
+      const el = $('#timer-val');
+      const badge = $('#timer-badge');
+      if (!el || !badge) return;
+      el.textContent = formatTime(timeLeft);
+      if (!Number.isFinite(timeLeft)) {
+        badge.classList.remove('border-rose-500/70', 'bg-rose-950/40');
+        badge.classList.add('border-emerald-500/40');
+        el.classList.remove('text-rose-400', 'text-white');
+        el.classList.add('text-emerald-400');
+      } else if (timeLeft <= 10) {
+        badge.classList.remove('border-emerald-500/40');
+        badge.classList.add('border-rose-500/70', 'bg-rose-950/40');
+        el.classList.remove('text-emerald-400', 'text-white');
+        el.classList.add('text-rose-400');
+      } else {
+        badge.classList.remove('border-rose-500/70', 'bg-rose-950/40', 'border-emerald-500/40');
+        el.classList.remove('text-rose-400', 'text-emerald-400');
+        el.classList.add('text-white');
+      }
+    }
+
+    function startTimer(preserveCurrent = false) {
+      clearInterval(timerInterval);
+      if (!preserveCurrent) {
+        timeLeft = getLevelEffectiveTime(LEVELS[levelIdx]);
+      }
+      updateTimerDisplay();
+      if (gameActive && Number.isFinite(timeLeft)) {
+        timerInterval = setInterval(tickTimer, 1000);
+      }
+    }
+
+    // =========================================================================
+    // SYSTÈME D'EFFETS VISUELS DE VICTOIRE (Confettis uniquement)
+    // =========================================================================
+    let fxCanvas = null;
+    let fxCtx = null;
+    let fxParticles = [];
+    let fxAnimId = null;
+
+    function ensureFxCanvas() {
+      if (!fxCanvas) {
+        fxCanvas = $('#fx-canvas');
+        if (!fxCanvas && document.body) {
+          fxCanvas = document.createElement('canvas');
+          fxCanvas.id = 'fx-canvas';
+          fxCanvas.className = 'fixed inset-0 pointer-events-none z-[60]';
+          document.body.appendChild(fxCanvas);
+        }
+        if (fxCanvas) fxCtx = fxCanvas.getContext('2d');
+      }
+    }
+
+    function resizeFxCanvas() {
+      ensureFxCanvas();
+      if (!fxCanvas || !fxCtx) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      fxCanvas.width = Math.floor(window.innerWidth * dpr);
+      fxCanvas.height = Math.floor(window.innerHeight * dpr);
+      fxCanvas.style.width = `${window.innerWidth}px`;
+      fxCanvas.style.height = `${window.innerHeight}px`;
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeFxCanvas);
+
+    function spawnVictoryEffects(accentHex = '#2f6bff') {
+      resizeFxCanvas();
+      fxParticles = [];
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const palette = [accentHex, '#10b981', '#2f6bff', '#f49200', '#38bdf8', '#ec4899', '#facc15', '#a855f7', '#ffffff'];
+
+      const origins = [{ x: w * 0.5, y: h * 0.48 }];
+      const ctm = svg.getScreenCTM();
+      if (ctm && userPath.nodes.length) {
+        userPath.nodes.forEach((n, idx) => {
+          if (idx % Math.max(1, Math.floor(userPath.nodes.length / 6)) === 0) {
+            const pt = svg.createSVGPoint();
+            pt.x = n.x * zoomLevel + panX;
+            pt.y = n.y * zoomLevel + panY;
+            const scr = pt.matrixTransform(ctm);
+            origins.push({ x: scr.x, y: scr.y });
+          }
+        });
+      }
+
+      for (let i = 0; i < 210; i++) {
+        const fromSide = i >= 150;
+        const orig = fromSide
+          ? { x: i % 2 === 0 ? w * 0.15 : w * 0.85, y: h * 0.65 }
+          : origins[i % origins.length];
+        const ang = fromSide
+          ? (i % 2 === 0 ? -Math.PI * 0.32 : -Math.PI * 0.68) + (Math.random() - 0.5) * 0.45
+          : -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.85;
+        const speed = (fromSide ? 9 : 5.5) + Math.random() * 13;
+        fxParticles.push({
+          kind: 'confetti',
+          x: orig.x,
+          y: orig.y,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed - 2.5,
+          w: 10 + Math.random() * 9,
+          h: 6 + Math.random() * 6,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.32,
+          flip: Math.random() * Math.PI * 2,
+          vFlip: 0.14 + Math.random() * 0.2,
+          color: palette[i % palette.length],
+          alpha: 1,
+          life: 0,
+          maxLife: 135 + Math.random() * 70
+        });
+      }
+
+      if (fxAnimId) cancelAnimationFrame(fxAnimId);
+      animateFx();
+    }
+
+    function animateFx() {
+      fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+      for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const p = fxParticles[i];
+        p.life++;
+        const progress = p.life / p.maxLife;
+        if (progress >= 1) {
+          fxParticles.splice(i, 1);
+          continue;
+        }
+
+        fxCtx.save();
+
+        if (p.kind === 'confetti') {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.975;
+          p.vy += 0.21;
+          p.rot += p.vRot;
+          p.flip += p.vFlip;
+          const alpha = progress < 0.75 ? 1 : 1 - (progress - 0.75) / 0.25;
+          fxCtx.globalAlpha = Math.max(0, alpha);
+          fxCtx.translate(p.x, p.y);
+          fxCtx.rotate(p.rot);
+          fxCtx.scale(1, Math.cos(p.flip));
+          fxCtx.fillStyle = p.color;
+          fxCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+
+        fxCtx.restore();
+      }
+
+      if (fxParticles.length > 0) {
+        fxAnimId = requestAnimationFrame(animateFx);
+      } else {
+        fxAnimId = null;
+      }
+    }
+
+    // Moteur d'effets sonores
+    const NOTE_FREQ = {
+      C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00,
+      C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00,
+      C6: 1046.50
+    };
+    let audioCtx = null;
+    let synth = null;
+
+    function ensureAudioReady() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!audioCtx && Ctx) {
+          audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        if (typeof Tone !== 'undefined') {
+          if (Tone.context && Tone.context.state !== 'running') {
+            Tone.start();
+          }
+          if (!synth) {
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: "triangle" },
+              envelope: { attack: 0.006, decay: 0.14, sustain: 0.06, release: 0.22 }
+            }).toDestination();
+          }
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function playTone(note, dur = "16n", vol = -6) {
+      if (!soundOn) return;
+      ensureAudioReady();
+
+      const notes = Array.isArray(note) ? note : [note];
+      const durSec = dur === "32n" ? 0.075 : dur === "8n" ? 0.22 : 0.13;
+      const gainLevel = Math.min(0.45, Math.max(0.03, Math.pow(10, vol / 20) * 0.45));
+
+      if (audioCtx) {
+        try {
+          const now = audioCtx.currentTime;
+          notes.forEach((n, idx) => {
+            const freq = typeof n === 'number' ? n : (NOTE_FREQ[n] || 440);
+            const t0 = now + idx * 0.085;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t0);
+
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.exponentialRampToValueAtTime(gainLevel, t0 + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + durSec);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t0);
+            osc.stop(t0 + durSec + 0.02);
+          });
+          return;
+        } catch (e) {}
+      }
+
+      if (synth) {
+        try {
+          synth.volume.value = vol;
+          const now = Tone.now();
+          notes.forEach((n, idx) => {
+            synth.triggerAttackRelease(n, dur, now + idx * 0.085);
+          });
+        } catch (e) {}
+      }
+    }
+
+    window.addEventListener('pointerdown', () => {
+      if (soundOn) ensureAudioReady();
+    });
+
+    // =========================================================================
+    // MATHÉMATIQUES BÉZIER & ÉCHANTILLONNAGE DE PRÉCISION
+    // =========================================================================
+    const R = v => Math.round(v * 100) / 100;
+
+    function pathToD(pathObj) {
+      const n = pathObj.nodes;
+      if (!n || !n.length) return '';
+      let s = `M${R(n[0].x)} ${R(n[0].y)}`;
+      const seg = (a, b) => {
+        if (Math.hypot(a.x - b.x, a.y - b.y) < 0.01) {
+          s += `L${R(b.x)} ${R(b.y)}`;
+          return;
+        }
+        const c = a.ho || a;
+        const d = b.hi || b;
+        if (a.ho || b.hi) {
+          s += `C${R(c.x)} ${R(c.y)} ${R(d.x)} ${R(d.y)} ${R(b.x)} ${R(b.y)}`;
+        } else {
+          s += `L${R(b.x)} ${R(b.y)}`;
+        }
+      };
+      for (let i = 1; i < n.length; i++) seg(n[i - 1], n[i]);
+      if (pathObj.closed && n.length > 1) {
+        seg(n[n.length - 1], n[0]);
+        s += 'Z';
+      }
+      return s;
+    }
+
+    function samplePath(pathObj, stepsPerSeg = 48) {
+      const n = pathObj.nodes;
+      const pts = [];
+      if (!n || n.length === 0) return pts;
+      if (n.length === 1) return [{ x: n[0].x, y: n[0].y }];
+      const segCount = pathObj.closed ? n.length : n.length - 1;
+      for (let i = 0; i < segCount; i++) {
+        const a = n[i];
+        const b = n[(i + 1) % n.length];
+        const c1 = a.ho || a;
+        const c2 = b.hi || b;
+        for (let k = 0; k <= stepsPerSeg; k++) {
+          const t = k / stepsPerSeg;
+          const u = 1 - t;
+          pts.push({
+            x: u*u*u*a.x + 3*u*u*t*c1.x + 3*u*t*t*c2.x + t*t*t*b.x,
+            y: u*u*u*a.y + 3*u*u*t*c1.y + 3*u*t*t*c2.y + t*t*t*b.y
+          });
+        }
+      }
+      return pts;
+    }
+
+    function findInflectionPoints(pathObj) {
+      const n = pathObj.nodes;
+      const inflections = [];
+      if (!n || n.length < 2) return inflections;
+      const segCount = pathObj.closed ? n.length : n.length - 1;
+
+      const evalPt = (a, c1, c2, b, t) => {
+        const u = 1 - t;
+        return {
+          x: u*u*u*a.x + 3*u*u*t*c1.x + 3*u*t*t*c2.x + t*t*t*b.x,
+          y: u*u*u*a.y + 3*u*u*t*c1.y + 3*u*t*t*c2.y + t*t*t*b.y
+        };
+      };
+
+      const curvatureSign = (a, c1, c2, b, t) => {
+        const u = 1 - t;
+        const dx = 3*u*u*(c1.x - a.x) + 6*u*t*(c2.x - c1.x) + 3*t*t*(b.x - c2.x);
+        const dy = 3*u*u*(c1.y - a.y) + 6*u*t*(c2.y - c1.y) + 3*t*t*(b.y - c2.y);
+        const ddx = 6*u*(c2.x - 2*c1.x + a.x) + 6*t*(b.x - 2*c2.x + c1.x);
+        const ddy = 6*u*(c2.y - 2*c1.y + a.y) + 6*t*(b.y - 2*c2.y + c1.y);
+        return dx * ddy - dy * ddx;
+      };
+
+      const addUnique = pt => {
+        const nearNode = n.some(nd => Math.hypot(nd.x - pt.x, nd.y - pt.y) < 10);
+        const already = inflections.some(ip => Math.hypot(ip.x - pt.x, ip.y - pt.y) < 10);
+        if (!nearNode && !already) inflections.push(pt);
+      };
+
+      for (let i = 0; i < segCount; i++) {
+        const a = n[i];
+        const b = n[(i + 1) % n.length];
+        if (!a.ho && !b.hi) continue;
+        const c1 = a.ho || a;
+        const c2 = b.hi || b;
+        const steps = 60;
+        let prevK = curvatureSign(a, c1, c2, b, 0.02);
+        for (let s = 1; s < steps; s++) {
+          const t = s / steps;
+          const k = curvatureSign(a, c1, c2, b, t);
+          if (Math.abs(prevK) > 1e-2 && Math.abs(k) > 1e-2 && prevK * k < 0) {
+            let t0 = (s - 1) / steps, t1 = t;
+            for (let it = 0; it < 10; it++) {
+              const tm = (t0 + t1) / 2;
+              if (curvatureSign(a, c1, c2, b, tm) * prevK <= 0) t1 = tm;
+              else t0 = tm;
+            }
+            addUnique(evalPt(a, c1, c2, b, (t0 + t1) / 2));
+          }
+          if (Math.abs(k) > 1e-2) prevK = k;
+        }
+      }
+
+      const nodeCount = pathObj.closed ? n.length : n.length - 1;
+      for (let i = pathObj.closed ? 0 : 1; i < nodeCount; i++) {
+        const prev = n[(i - 1 + n.length) % n.length];
+        const curr = n[i];
+        const next = n[(i + 1) % n.length];
+        if (!curr.hi || !curr.ho) continue;
+        {
+          // Un point de brisure (pic, sommet) n'est pas un point d'inflexion : il faut des poignées alignées et opposées
+          const ax = curr.hi.x - curr.x, ay = curr.hi.y - curr.y, bx = curr.ho.x - curr.x, by = curr.ho.y - curr.y;
+          const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+          if (!la || !lb || Math.abs(ax * by - ay * bx) / (la * lb) > 0.1 || ax * bx + ay * by >= 0) continue;
+        }
+        const kIn = curvatureSign(prev, prev.ho || prev, curr.hi, curr, 0.85);
+        const kOut = curvatureSign(curr, curr.ho, next.hi || next, next, 0.15);
+        if (Math.abs(kIn) > 1e-2 && Math.abs(kOut) > 1e-2 && kIn * kOut < 0) {
+          if (!inflections.some(ip => Math.hypot(ip.x - curr.x, ip.y - curr.y) < 10)) {
+            inflections.push({ x: curr.x, y: curr.y, atNode: true });
+          }
+        }
+      }
+
+      return inflections;
+    }
+
+    function analyzeArcSegment(a, b) {
+      if (!a.ho && !b.hi) return null;
+      const c1 = a.ho || a;
+      const c2 = b.hi || b;
+      const v1x = c1.x - a.x, v1y = c1.y - a.y;
+      const v2x = b.x - c2.x, v2y = b.y - c2.y;
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      const chord = Math.hypot(b.x - a.x, b.y - a.y);
+      if (l1 < 8 || l2 < 8 || chord < 14) return null;
+
+      const dot = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (l1 * l2)));
+      const sweepDeg = Math.acos(dot) * 180 / Math.PI;
+
+      const cross1 = v1x * (b.y - a.y) - v1y * (b.x - a.x);
+      const cross2 = (b.x - a.x) * v2y - (b.y - a.y) * v2x;
+      if (cross1 * cross2 <= 0) return null;
+
+      if (sweepDeg >= 155) {
+        const mid = evalBezierPt(a, c1, c2, b, 0.5);
+        return { type: 'half', mid };
+      }
+
+      if (sweepDeg >= 72 && sweepDeg <= 108) {
+        return { type: 'quarter' };
+      }
+      return null;
+    }
+
+    function evalBezierPt(a, c1, c2, b, t) {
+      const u = 1 - t;
+      return {
+        x: u*u*u*a.x + 3*u*u*t*c1.x + 3*u*t*t*c2.x + t*t*t*b.x,
+        y: u*u*u*a.y + 3*u*u*t*c1.y + 3*u*t*t*c2.y + t*t*t*b.y
+      };
+    }
+
+    function computeAccuracy() {
+      const lvl = LEVELS[levelIdx];
+      if (userPath.nodes.length < 2) return 0;
+
+      const targetPts = samplePath({ nodes: lvl.nodes, closed: lvl.closed }, 50);
+      const userPts = samplePath(userPath, 50);
+      if (!targetPts.length || !userPts.length) return 0;
+
+      const avgDist = (fromPts, toPts) => {
+        let sum = 0;
+        for (let i = 0; i < fromPts.length; i++) {
+          let minD = Infinity;
+          const p = fromPts[i];
+          for (let j = 0; j < toPts.length; j++) {
+            const d = Math.hypot(p.x - toPts[j].x, p.y - toPts[j].y);
+            if (d < minD) minD = d;
+          }
+          sum += minD;
+        }
+        return sum / fromPts.length;
+      };
+
+      const d1 = avgDist(targetPts, userPts);
+      const d2 = avgDist(userPts, targetPts);
+      const meanError = (d1 * 0.65 + d2 * 0.35);
+
+      let acc = Math.max(0, Math.min(100, 100 - Math.max(0, meanError - 1.5) * 2.2));
+
+      if (lvl.closed && !userPath.closed) {
+        acc *= 0.65;
+      }
+      return Math.round(acc * 10) / 10;
+    }
+
+    // =========================================================================
+    // INITIALISATION DES NIVEAUX & CHRONOMÈTRE
+    // =========================================================================
+    function populateLevelSelect() {
+      const sel = $('#lvl-select');
+      if (!sel) return;
+      sel.innerHTML = LEVELS.map((l, i) => `<option value="${i}">${l.title}</option>`).join('');
+      sel.onchange = () => loadLevel(parseInt(sel.value, 10));
+    }
+
+    function loadLevel(idx) {
+      if (typeof demoActive !== 'undefined' && demoActive) stopDemo();
+      levelIdx = idx;
+      const lvl = LEVELS[levelIdx];
+      if (!lvl) return;
+      if ($('#lvl-select')) $('#lvl-select').value = levelIdx;
+      if ($('#lvl-subtitle')) $('#lvl-subtitle').textContent = `Niveau ${levelIdx + 1} / ${LEVELS.length}`;
+      if ($('#lvl-title')) $('#lvl-title').textContent = lvl.title;
+      if ($('#lvl-desc')) $('#lvl-desc').textContent = lvl.desc;
+      if ($('#node-target')) $('#node-target').textContent = lvl.idealNodes;
+
+      resetUserPath(false);
+      startTimer(false);
+      render();
+    }
+
+    function resetUserPath(playSound = true) {
+      userPath = { nodes: [], closed: false };
+      isDrawing = true;
+      selectedNodeIdx = -1;
+      undoStack = [];
+      drag = null;
+      matchedTargets = new Set();
+      encouragementToast = null;
+      praiseCycleIdx = 0;
+      clearTimeout(encouragementTimer);
+      setTool('pen', false);
+      if (playSound) playTone("C4", "32n");
+      render();
+    }
+
+    function saveUndo() {
+      undoStack.push(JSON.stringify(userPath));
+      if (undoStack.length > 50) undoStack.shift();
+    }
+
+    function undoLast() {
+      if (!undoStack.length) return;
+      userPath = JSON.parse(undoStack.pop());
+      isDrawing = !userPath.closed && userPath.nodes.length > 0;
+      if (userPath.nodes.length === 0) isDrawing = true;
+      selectedNodeIdx = userPath.nodes.length - 1;
+      playTone("D4", "32n");
+      render();
+    }
+
+    function tickTimer() {
+      if (!gameActive || !Number.isFinite(timeLeft)) return;
+      timeLeft = Math.max(0, timeLeft - 1);
+      updateTimerDisplay();
+      if (timeLeft <= 5 && timeLeft > 0) {
+        playTone("A5", "32n", -18);
+      }
+      if (timeLeft === 0) {
+        clearInterval(timerInterval);
+        evaluateAttempt(true);
+      }
+    }
+
+    // =========================================================================
+    // OUTILS ET CONTRÔLES SOURIS / TACTILE
+    // =========================================================================
+    function setTool(t, updateUi = true) {
+      tool = t;
+      if (!updateUi) return;
+      ['pen', 'penp', 'penm', 'direct', 'conv'].forEach(id => {
+        const el = $('#tool-' + id);
+        if (el) el.classList.toggle('active', tool === id);
+      });
+      const bar = $('#status-bar');
+      if (tool === 'pen') {
+        svg.style.cursor = 'crosshair';
+        bar.innerHTML = '<strong>Plume (P) :</strong> Clic = point d’angle · Clic-glissé = courbe · <kbd class="px-1 py-0.5 bg-zinc-800 rounded text-[10px]">Alt</kbd> = briser la poignée · <kbd class="px-1 py-0.5 bg-zinc-800 rounded text-[10px]">Maj</kbd> = 45°';
+      } else if (tool === 'penp') {
+        svg.style.cursor = 'copy';
+        bar.innerHTML = '<strong>Ajouter un point (+) :</strong> Cliquez sur un segment de votre tracé pour y insérer un point d’ancrage.';
+      } else if (tool === 'penm') {
+        svg.style.cursor = 'not-allowed';
+        bar.innerHTML = '<strong>Supprimer un point (−) :</strong> Cliquez sur un point d’ancrage existant pour le retirer du tracé.';
+      } else if (tool === 'direct') {
+        svg.style.cursor = 'default';
+        bar.innerHTML = '<strong>Retouche (A) :</strong> Glissez les points d’ancrage ou leurs poignées · <kbd class="px-1 py-0.5 bg-zinc-800 rounded text-[10px]">Alt</kbd> + poignée = briser la tangente · Double-clic = lisse/angle.';
+      } else {
+        svg.style.cursor = 'pointer';
+        bar.innerHTML = '<strong>Point d’ancrage (C) :</strong> Clic sur un sommet = angle · Glisser depuis un sommet = sortir 2 poignées · Glisser une poignée = briser des vecteurs solidaires.';
+      }
+      render();
+    }
+
+    function applyViewportTransform() {
+      viewport.setAttribute('transform', `translate(${panX} ${panY}) scale(${zoomLevel})`);
+      const zoomLabel = $('#btn-zoom-reset');
+      if (zoomLabel) {
+        zoomLabel.textContent = `${Math.round(zoomLevel * 100)}%`;
+      }
+    }
+
+    function zoomAtPoint(factor, centerX = 450, centerY = 310) {
+      const nextZoom = Math.min(6, Math.max(0.5, zoomLevel * factor));
+      if (Math.abs(nextZoom - zoomLevel) < 0.001) return;
+      const ratio = nextZoom / zoomLevel;
+      panX = centerX - (centerX - panX) * ratio;
+      panY = centerY - (centerY - panY) * ratio;
+      zoomLevel = nextZoom;
+      applyViewportTransform();
+    }
+
+    function resetZoom() {
+      zoomLevel = 1;
+      panX = 0;
+      panY = 0;
+      applyViewportTransform();
+    }
+
+    function getSvgPoint(e, ignoreViewport = false) {
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return { x: 450, y: 310 };
+      const raw = pt.matrixTransform(ctm.inverse());
+      if (ignoreViewport) return { x: raw.x, y: raw.y };
+      return {
+        x: (raw.x - panX) / zoomLevel,
+        y: (raw.y - panY) / zoomLevel
+      };
+    }
+
+    function snapAngle(origin, p, shift) {
+      if (!shift || !origin) return p;
+      const dx = p.x - origin.x;
+      const dy = p.y - origin.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 1e-4) return p;
+      const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+      return {
+        x: origin.x + Math.cos(ang) * dist,
+        y: origin.y + Math.sin(ang) * dist
+      };
+    }
+
+    function findClosestUserEdge(p, maxDist = 12) {
+      const nodes = userPath.nodes;
+      if (nodes.length < 2) return null;
+      const segCount = userPath.closed ? nodes.length : nodes.length - 1;
+      let best = null, bd = maxDist;
+      for (let i = 0; i < segCount; i++) {
+        const a = nodes[i], b = nodes[(i + 1) % nodes.length];
+        const c1 = a.ho || a, c2 = b.hi || b;
+        for (let k = 1; k < 36; k++) {
+          const t = k / 36;
+          const pt = evalBezierPt(a, c1, c2, b, t);
+          const d = Math.hypot(pt.x - p.x, pt.y - p.y);
+          if (d < bd) { bd = d; best = { segIdx: i, t, pt }; }
+        }
+      }
+      return best;
+    }
+
+    function insertNodeOnUserPath(segIdx, t) {
+      const N = userPath.nodes;
+      const a = N[segIdx];
+      const b = N[(segIdx + 1) % N.length];
+      const p0 = { x: a.x, y: a.y };
+      const p1 = a.ho ? { x: a.ho.x, y: a.ho.y } : p0;
+      const p2 = b.hi ? { x: b.hi.x, y: b.hi.y } : { x: b.x, y: b.y };
+      const p3 = { x: b.x, y: b.y };
+      const lerp = (u, v) => ({ x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t });
+      const p01 = lerp(p0, p1), p12 = lerp(p1, p2), p23 = lerp(p2, p3);
+      const p012 = lerp(p01, p12), p123 = lerp(p12, p23);
+      const p0123 = lerp(p012, p123);
+      const isCurve = !!(a.ho || b.hi);
+      if (isCurve) {
+        a.ho = p01;
+        b.hi = p23;
+      }
+      const newNode = { x: p0123.x, y: p0123.y };
+      if (isCurve) {
+        newNode.hi = p012;
+        newNode.ho = p123;
+      }
+      N.splice(segIdx + 1, 0, newNode);
+      selectedNodeIdx = segIdx + 1;
+    }
+
+    function hitTestUser(p) {
+      const tol = 11 / zoomLevel;
+      const nodes = userPath.nodes;
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const n = nodes[i];
+        if (n.hi && Math.hypot(n.hi.x - p.x, n.hi.y - p.y) < tol) return { idx: i, part: 'hi' };
+        if (n.ho && Math.hypot(n.ho.x - p.x, n.ho.y - p.y) < tol) return { idx: i, part: 'ho' };
+        if (Math.hypot(n.x - p.x, n.y - p.y) < tol) return { idx: i, part: 'anchor' };
+      }
+      return null;
+    }
+
+    function bindStageEvents() {
+      svg.addEventListener('wheel', e => {
+        e.preventDefault();
+        const stagePt = getSvgPoint(e, true);
+        const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+        zoomAtPoint(factor, stagePt.x, stagePt.y);
+      }, { passive: false });
+
+      svg.addEventListener('pointerdown', e => {
+        if (!gameActive || demoActive) return;
+        svg.setPointerCapture(e.pointerId);
+
+        if (e.button === 1 || spacePressed) {
+          const stagePt = getSvgPoint(e, true);
+          panDrag = { startX: stagePt.x, startY: stagePt.y, origPanX: panX, origPanY: panY };
+          svg.style.cursor = 'grabbing';
+          return;
+        }
+
+        const rawP = getSvgPoint(e);
+        mouse = rawP;
+
+        if (tool === 'pen') {
+          if (!isDrawing && userPath.nodes.length > 0) {
+            setTool('direct');
+            return;
+          }
+
+          const nodes = userPath.nodes;
+          const last = nodes[nodes.length - 1];
+
+          if (nodes.length > 1 && Math.hypot(nodes[0].x - rawP.x, nodes[0].y - rawP.y) < 13 / zoomLevel) {
+            saveUndo();
+            userPath.closed = true;
+            isDrawing = false;
+            selectedNodeIdx = 0;
+            drag = { type: 'pen-close', node: nodes[0] };
+            playTone("G5", "16n");
+            render();
+            return;
+          }
+
+          if (last && (Math.hypot(last.x - rawP.x, last.y - rawP.y) < 9 / zoomLevel || (last.ho && Math.hypot(last.ho.x - rawP.x, last.ho.y - rawP.y) < 9 / zoomLevel))) {
+            saveUndo();
+            drag = { type: 'pen-last', node: last, moved: false };
+            render();
+            return;
+          }
+
+          if (e.altKey) {
+            const hitHandle = hitTestUser(rawP);
+            if (hitHandle && (hitHandle.part === 'hi' || hitHandle.part === 'ho')) {
+              saveUndo();
+              selectedNodeIdx = hitHandle.idx;
+              drag = { type: 'direct-drag', hit: hitHandle, sym: false, last: rawP };
+              render();
+              return;
+            }
+          }
+
+          const p = snapAngle(last, rawP, e.shiftKey);
+          saveUndo();
+          const newNode = { x: p.x, y: p.y };
+          nodes.push(newNode);
+          selectedNodeIdx = nodes.length - 1;
+          drag = { type: 'pen-drag', node: newNode, broken: e.altKey };
+          playTone(nodes.length === 1 ? "C5" : "E5", "32n");
+          triggerStrategicFeedback(newNode);
+          render();
+          return;
+        }
+
+        if (tool === 'direct') {
+          const hit = hitTestUser(rawP);
+          if (hit) {
+            saveUndo();
+            selectedNodeIdx = hit.idx;
+            const nd = userPath.nodes[hit.idx];
+            let sym = false;
+            if (nd.hi && nd.ho) {
+              const ax = nd.hi.x - nd.x, ay = nd.hi.y - nd.y;
+              const bx = nd.ho.x - nd.x, by = nd.ho.y - nd.y;
+              const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+              sym = la > 0 && lb > 0 && Math.abs(ax * by - ay * bx) / (la * lb) < 0.03 && (ax * bx + ay * by) < 0;
+            }
+            drag = { type: 'direct-drag', hit, sym, last: rawP };
+            render();
+          }
+          return;
+        }
+
+        if (tool === 'conv') {
+          const hit = hitTestUser(rawP);
+          if (hit) {
+            saveUndo();
+            selectedNodeIdx = hit.idx;
+            const nd = userPath.nodes[hit.idx];
+            if (hit.part === 'hi' || hit.part === 'ho') {
+              // Briser des vecteurs solidaires en déplaçant une seule poignée indépendamment
+              drag = { type: 'direct-drag', hit, sym: false, last: rawP };
+              playTone("A4", "32n");
+              render();
+              return;
+            }
+            if (hit.part === 'anchor') {
+              // Clic-glissé sur un sommet : sort deux poignées symétriques (ou convertit en angle au relâchement sans glisser)
+              drag = {
+                type: 'conv-drag',
+                node: nd,
+                start: rawP,
+                moved: false,
+                hadHandles: !!(nd.hi || nd.ho)
+              };
+              render();
+              return;
+            }
+          }
+          return;
+        }
+
+        if (tool === 'penp') {
+          const edge = findClosestUserEdge(rawP, 12 / zoomLevel);
+          if (edge) {
+            saveUndo();
+            insertNodeOnUserPath(edge.segIdx, edge.t);
+            playTone("F5", "32n");
+            render();
+          }
+          return;
+        }
+
+        if (tool === 'penm') {
+          const hit = hitTestUser(rawP);
+          if (hit && hit.part === 'anchor') {
+            saveUndo();
+            userPath.nodes.splice(hit.idx, 1);
+            if (userPath.nodes.length < 3) userPath.closed = false;
+            if (userPath.nodes.length === 0) isDrawing = true;
+            selectedNodeIdx = Math.min(hit.idx, userPath.nodes.length - 1);
+            playTone("C4", "32n");
+            render();
+          }
+        }
+      });
+
+      svg.addEventListener('pointermove', e => {
+        if (panDrag) {
+          const stagePt = getSvgPoint(e, true);
+          panX = panDrag.origPanX + (stagePt.x - panDrag.startX);
+          panY = panDrag.origPanY + (stagePt.y - panDrag.startY);
+          applyViewportTransform();
+          return;
+        }
+
+        const rawP = getSvgPoint(e);
+        if (tool === 'pen' && isDrawing && !drag && userPath.nodes.length > 0) {
+          mouse = snapAngle(userPath.nodes[userPath.nodes.length - 1], rawP, e.shiftKey);
+        } else {
+          mouse = rawP;
+        }
+
+        if (!drag) {
+          if ((isDrawing && tool === 'pen' && userPath.nodes.length > 0) || tool === 'penp') render();
+          return;
+        }
+
+        if (drag.type === 'pen-drag') {
+          const n = drag.node;
+          const hp = snapAngle(n, rawP, e.shiftKey);
+          if (e.altKey) drag.broken = true;
+          if (Math.hypot(hp.x - n.x, hp.y - n.y) > 4 / zoomLevel) {
+            n.ho = { x: hp.x, y: hp.y };
+            if (!drag.broken) {
+              n.hi = { x: 2 * n.x - hp.x, y: 2 * n.y - hp.y };
+            }
+          }
+        } else if (drag.type === 'pen-close') {
+          const n = drag.node;
+          const hp = snapAngle(n, rawP, e.shiftKey);
+          if (Math.hypot(hp.x - n.x, hp.y - n.y) > 4 / zoomLevel) {
+            if (e.altKey) {
+              n.hi = { x: 2 * n.x - hp.x, y: 2 * n.y - hp.y };
+            } else {
+              n.ho = { x: hp.x, y: hp.y };
+              n.hi = { x: 2 * n.x - hp.x, y: 2 * n.y - hp.y };
+            }
+          }
+        } else if (drag.type === 'pen-last') {
+          const n = drag.node;
+          const hp = snapAngle(n, rawP, e.shiftKey);
+          if (drag.moved || Math.hypot(hp.x - n.x, hp.y - n.y) > 4 / zoomLevel) {
+            drag.moved = true;
+            n.ho = { x: hp.x, y: hp.y };
+          }
+        } else if (drag.type === 'direct-drag') {
+          const { idx, part } = drag.hit;
+          const n = userPath.nodes[idx];
+          if (part === 'anchor') {
+            const dx = rawP.x - drag.last.x;
+            const dy = rawP.y - drag.last.y;
+            drag.last = rawP;
+            n.x += dx;
+            n.y += dy;
+            if (n.hi) { n.hi.x += dx; n.hi.y += dy; }
+            if (n.ho) { n.ho.x += dx; n.ho.y += dy; }
+          } else {
+            n[part] = { x: rawP.x, y: rawP.y };
+            const opp = part === 'hi' ? 'ho' : 'hi';
+            if (e.altKey) drag.sym = false;
+            if (drag.sym && n[opp]) {
+              const oppLen = Math.hypot(n[opp].x - n.x, n[opp].y - n.y);
+              const curLen = Math.hypot(rawP.x - n.x, rawP.y - n.y) || 1;
+              n[opp] = {
+                x: n.x - ((rawP.x - n.x) / curLen) * oppLen,
+                y: n.y - ((rawP.y - n.y) / curLen) * oppLen
+              };
+            }
+          }
+        } else if (drag.type === 'conv-drag') {
+          const n = drag.node;
+          const hp = snapAngle(n, rawP, e.shiftKey);
+          if (drag.moved || Math.hypot(hp.x - drag.start.x, hp.y - drag.start.y) > 4 / zoomLevel) {
+            drag.moved = true;
+            n.ho = { x: hp.x, y: hp.y };
+            n.hi = { x: 2 * n.x - hp.x, y: 2 * n.y - hp.y };
+          }
+        }
+
+        render();
+      });
+
+      svg.addEventListener('dblclick', e => {
+        if (!gameActive || demoActive) return;
+        const rawP = getSvgPoint(e);
+        if (tool === 'pen' && isDrawing && userPath.nodes.length >= 2) {
+          finishOpenPath();
+          return;
+        }
+        if (tool === 'direct') {
+          const hit = hitTestUser(rawP);
+          if (hit && hit.part === 'anchor') {
+            saveUndo();
+            const n = userPath.nodes[hit.idx];
+            const L = userPath.nodes.length;
+            if (n.hi || n.ho) {
+              delete n.hi;
+              delete n.ho;
+            } else {
+              const prev = userPath.nodes[(hit.idx - 1 + L) % L];
+              const next = userPath.nodes[(hit.idx + 1) % L];
+              const dx = next.x - prev.x;
+              const dy = next.y - prev.y;
+              const d = Math.hypot(dx, dy) || 1;
+              const len = Math.min(45, d / 3);
+              n.ho = { x: n.x + (dx / d) * len, y: n.y + (dy / d) * len };
+              n.hi = { x: n.x - (dx / d) * len, y: n.y - (dy / d) * len };
+            }
+            playTone("E5", "32n");
+            render();
+          }
+        }
+      });
+
+      svg.addEventListener('pointerup', () => {
+        if (panDrag) {
+          panDrag = null;
+          svg.style.cursor = spacePressed ? 'grab' : '';
+          return;
+        }
+        const wasClosing = drag && drag.type === 'pen-close';
+        if (drag && drag.type === 'pen-last' && !drag.moved && drag.node.ho) {
+          delete drag.node.ho;
+          playTone("D4", "32n");
+        } else if (drag && drag.type === 'conv-drag' && !drag.moved && drag.hadHandles) {
+          delete drag.node.hi;
+          delete drag.node.ho;
+          playTone("D4", "32n");
+        }
+        drag = null;
+        render();
+        if (wasClosing && isCurrentTraceValid()) {
+          evaluateAttempt(false);
+        }
+      });
+    }
+
+    function isCurrentTraceValid() {
+      const lvl = LEVELS[levelIdx];
+      if (!lvl) return false;
+      const count = userPath.nodes.length;
+      const diff = Math.abs(count - lvl.idealNodes);
+      const withinNodeBudget = diff <= 2 && count >= 2;
+      const isClosedAsExpected = !lvl.closed || userPath.closed;
+      const respectsTwoVectorsRule = findSingleVectorCurves(userPath).length === 0;
+      const acc = computeAccuracy();
+      return respectsTwoVectorsRule && acc >= 82 && withinNodeBudget && isClosedAsExpected;
+    }
+
+    function finishOpenPath() {
+      isDrawing = false;
+      drag = null;
+      playTone("G5", "16n");
+      render();
+      if (!LEVELS[levelIdx].closed && isCurrentTraceValid()) {
+        evaluateAttempt(false);
+      }
+    }
+
+    // =========================================================================
+    // RENDU DU CANEVAS VECTORIEL (SVG)
+    // =========================================================================
+    function getTargetStrokeWidth(idx) {
+      const total = LEVELS.length - 1;
+      const w = 22 - (19 * (idx / total));
+      return Math.round(w * 10) / 10;
+    }
+
+    function render() {
+      if (!LTarget || !LUser || !LUi) return;
+      const lvl = LEVELS[levelIdx];
+      const col = lvl.color;
+      const targetWidth = getTargetStrokeWidth(levelIdx);
+
+      const targetD = pathToD({ nodes: lvl.nodes, closed: lvl.closed });
+      let targetHtml = '';
+      if (col.fill && col.fill !== 'none') {
+        targetHtml += `<path d="${targetD}" fill="${col.fill}" stroke="none" />`;
+      }
+      targetHtml += `
+        <path d="${targetD}" fill="none"
+              stroke="${col.stroke}" stroke-width="${targetWidth}"
+              stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="1" />
+        <path d="${targetD}" fill="none"
+              stroke="${col.dash}" stroke-width="1.5" stroke-dasharray="6 5"
+              stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="1" />
+      `;
+
+      if (showTargetNodes) {
+        const pathSpec = { nodes: lvl.nodes, closed: lvl.closed };
+        const inflections = findInflectionPoints(pathSpec);
+        const quarterNodeSet = new Set();
+        const halfArcMidpoints = [];
+        const segCount = lvl.closed ? lvl.nodes.length : lvl.nodes.length - 1;
+
+        for (let i = 0; i < segCount; i++) {
+          const nextIdx = (i + 1) % lvl.nodes.length;
+          const arcInfo = analyzeArcSegment(lvl.nodes[i], lvl.nodes[nextIdx]);
+          if (arcInfo) {
+            if (arcInfo.type === 'quarter') {
+              quarterNodeSet.add(i);
+              quarterNodeSet.add(nextIdx);
+            } else if (arcInfo.type === 'half') {
+              halfArcMidpoints.push(arcInfo.mid);
+            }
+          }
+        }
+
+        lvl.nodes.forEach((tn, idx) => {
+          const isAlsoInflection = inflections.some(ip => ip.atNode && Math.hypot(ip.x - tn.x, ip.y - tn.y) < 4);
+          const isQuarterTangent = quarterNodeSet.has(idx);
+          targetHtml += `
+            <circle cx="${tn.x}" cy="${tn.y}" r="6.5" fill="none" stroke="${col.hex}" stroke-width="1.6" stroke-dasharray="2 2" />
+            <text x="${tn.x + 10}" y="${tn.y - 8}" fill="${col.hex}" font-size="10" font-weight="700">${idx + 1}</text>
+          `;
+          if (isQuarterTangent) {
+            targetHtml += `
+              <rect x="${tn.x - 9.5}" y="${tn.y - 9.5}" width="19" height="19" rx="3"
+                    fill="none" stroke="#10b981" stroke-width="1.4" />
+            `;
+          }
+          if (isAlsoInflection) {
+            targetHtml += `
+              <polygon points="${tn.x},${tn.y - 10} ${tn.x + 10},${tn.y} ${tn.x},${tn.y + 10} ${tn.x - 10},${tn.y}"
+                       fill="none" stroke="#38bdf8" stroke-width="1.5" />
+            `;
+          }
+        });
+
+        halfArcMidpoints.forEach(mp => {
+          targetHtml += `
+            <g>
+              <rect x="${mp.x - 7}" y="${mp.y - 7}" width="14" height="14" rx="2.5"
+                    fill="#0f172a" stroke="#10b981" stroke-width="1.8" />
+              <text x="${mp.x + 11}" y="${mp.y + 4}" fill="#34d399" font-size="9.5" font-weight="600">Tangence 1/2 cercle</text>
+            </g>
+          `;
+        });
+
+        inflections.filter(ip => !ip.atNode).forEach(ip => {
+          targetHtml += `
+            <g>
+              <polygon points="${ip.x},${ip.y - 7} ${ip.x + 7},${ip.y} ${ip.x},${ip.y + 7} ${ip.x - 7},${ip.y}"
+                       fill="#0f172a" stroke="#38bdf8" stroke-width="1.8" />
+              <line x1="${ip.x - 11}" y1="${ip.y}" x2="${ip.x + 11}" y2="${ip.y}" stroke="#38bdf8" stroke-width="1" opacity="0.7" />
+              <text x="${ip.x + 11}" y="${ip.y + 4}" fill="#38bdf8" font-size="9.5" font-weight="600">Inflexion</text>
+            </g>
+          `;
+        });
+
+        targetHtml += `
+          <g transform="translate(88, 18)">
+            <rect x="0" y="0" width="248" height="64" rx="8" fill="#16161c" fill-opacity="0.88" stroke="#32323e" stroke-width="1" />
+            <circle cx="16" cy="14" r="5" fill="none" stroke="${col.hex}" stroke-width="1.5" stroke-dasharray="2 2" />
+            <text x="28" y="17" fill="#e4e4e7" font-size="10.5" font-weight="500">Point d'ancrage idéal</text>
+            <rect x="10.5" y="26.5" width="11" height="11" rx="2" fill="none" stroke="#10b981" stroke-width="1.5" />
+            <text x="28" y="35" fill="#6ee7b7" font-size="10.5" font-weight="500">Point de tangence (1/4 de cercle)</text>
+            <polygon points="16,44 21,49 16,54 11,49" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6" />
+            <text x="28" y="52" fill="#7dd3fc" font-size="10.5" font-weight="500">Point d'inflexion (changement de sens)</text>
+          </g>
+        `;
+      }
+      LTarget.innerHTML = targetHtml;
+
+      const userD = pathToD(userPath);
+      let userHtml = '';
+      if (userD) {
+        userHtml += `
+          <path d="${userD}" fill="${userPath.closed ? 'rgba(47, 107, 255, 0.14)' : 'none'}"
+                stroke="#2f6bff" stroke-width="3.5"
+                stroke-linecap="round" stroke-linejoin="round" />
+        `;
+      }
+
+      if (isDrawing && tool === 'pen' && !drag && userPath.nodes.length > 0) {
+        const last = userPath.nodes[userPath.nodes.length - 1];
+        const first = userPath.nodes[0];
+        const canClose = userPath.nodes.length > 1 && Math.hypot(first.x - mouse.x, first.y - mouse.y) < 14;
+        const targetPt = canClose ? { x: first.x, y: first.y, hi: first.hi } : { x: mouse.x, y: mouse.y };
+        const previewD = pathToD({ nodes: [last, targetPt], closed: false });
+        userHtml += `<path d="${previewD}" fill="none" stroke="#5b8cff" stroke-width="1.5" stroke-dasharray="5 4" />`;
+      }
+
+      if (tool === 'penp' && !drag) {
+        const edge = findClosestUserEdge(mouse, 12);
+        if (edge) {
+          userHtml += `<circle cx="${edge.pt.x}" cy="${edge.pt.y}" r="5" fill="#ffffff" stroke="#10b981" stroke-width="2" />`;
+        }
+      }
+      LUser.innerHTML = userHtml;
+
+      let uiHtml = '';
+      userPath.nodes.forEach((n, i) => {
+        const isFirst = i === 0;
+        const isSel = i === selectedNodeIdx || (isDrawing && i === userPath.nodes.length - 1);
+
+        for (const k of ['hi', 'ho']) {
+          if (n[k]) {
+            uiHtml += `
+              <line x1="${n.x}" y1="${n.y}" x2="${n[k].x}" y2="${n[k].y}" stroke="#60a5fa" stroke-width="1.2" />
+              <circle cx="${n[k].x}" cy="${n[k].y}" r="4.2" fill="#16161a" stroke="#60a5fa" stroke-width="1.8" />
+            `;
+          }
+        }
+
+        if (isFirst && isDrawing && userPath.nodes.length > 1 && !userPath.closed && Math.hypot(n.x - mouse.x, n.y - mouse.y) < 14) {
+          uiHtml += `<circle cx="${n.x}" cy="${n.y}" r="12" fill="rgba(47,107,255,0.2)" stroke="#5b8cff" stroke-width="2" />`;
+        }
+
+        const sz = 4.5;
+        uiHtml += `
+          <rect x="${n.x - sz}" y="${n.y - sz}" width="${sz * 2}" height="${sz * 2}"
+                fill="${isSel ? '#2f6bff' : '#ffffff'}"
+                stroke="${isFirst ? '#10b981' : '#2f6bff'}" stroke-width="1.6" />
+        `;
+      });
+
+      // Bulle d'encouragement instantanée au-dessus du point stratégique
+      if (encouragementToast) {
+        const isStart = encouragementToast.tone === 'start';
+        const bg = isStart ? '#2563eb' : '#059669';
+        const stroke = isStart ? '#93c5fd' : '#6ee7b7';
+        const bx = Math.min(820, Math.max(80, encouragementToast.x));
+        const by = encouragementToast.y < 75 ? encouragementToast.y + 34 : encouragementToast.y - 26;
+        const w = encouragementToast.text.length * 7.5 + 26;
+        uiHtml += `
+          <g pointer-events="none">
+            <circle cx="${encouragementToast.x}" cy="${encouragementToast.y}" r="14"
+                    fill="none" stroke="${stroke}" stroke-width="2" opacity="0.85" />
+            <rect x="${bx - w / 2}" y="${by - 15}" width="${w}" height="26" rx="13"
+                  fill="${bg}" stroke="${stroke}" stroke-width="1.6" />
+            <text x="${bx}" y="${by + 2}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">${encouragementToast.text}</text>
+          </g>
+        `;
+      }
+      LUi.innerHTML = uiHtml;
+
+      const count = userPath.nodes.length;
+      const ideal = lvl.idealNodes;
+      const diff = Math.abs(count - ideal);
+      const countEl = $('#node-count');
+      const badgeEl = $('#node-badge');
+      countEl.textContent = count;
+
+      badgeEl.classList.remove('border-emerald-500/60', 'border-amber-500/60', 'border-rose-500/60');
+      countEl.classList.remove('text-emerald-400', 'text-amber-400', 'text-rose-400', 'text-white');
+
+      if (count === 0) {
+        countEl.classList.add('text-white');
+      } else if (diff === 0) {
+        badgeEl.classList.add('border-emerald-500/60');
+        countEl.classList.add('text-emerald-400');
+      } else if (diff <= 2) {
+        badgeEl.classList.add('border-amber-500/60');
+        countEl.classList.add('text-amber-400');
+      } else {
+        badgeEl.classList.add('border-rose-500/60');
+        countEl.classList.add('text-rose-400');
+      }
+
+      const valBtn = $('#btn-validate');
+      const accPill = $('#live-acc-pill');
+      if (count >= 2) {
+        const liveAcc = computeAccuracy();
+        accPill.textContent = `Précision : ${liveAcc}%`;
+        accPill.className = `mono text-[11px] px-2 py-0.5 rounded font-semibold ${
+          liveAcc >= 85 ? 'bg-emerald-500/20 text-emerald-400' :
+          liveAcc >= 65 ? 'bg-amber-500/20 text-amber-400' : 'bg-rose-500/20 text-rose-400'
+        }`;
+
+        valBtn.disabled = false;
+        valBtn.className = "flex-1 min-w-0 py-2 px-3 rounded-lg font-bold text-xs uppercase tracking-wider transition-all bg-[#2f6bff] hover:bg-[#2558d9] text-white shadow-md shadow-blue-600/25 cursor-pointer";
+      } else {
+        accPill.textContent = 'Précision : —';
+        accPill.className = 'mono text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400';
+        valBtn.disabled = true;
+        valBtn.className = "flex-1 min-w-0 py-2 px-3 rounded-lg font-bold text-xs uppercase tracking-wider transition-all bg-zinc-700 text-zinc-400 cursor-not-allowed";
+      }
+    }
+
+    // =========================================================================
+    // ÉVALUATION DU SCORE & FIN DE NIVEAU
+    // =========================================================================
+    function findSingleVectorCurves(pathObj) {
+      const n = pathObj.nodes;
+      const badSegments = [];
+      if (!n || n.length < 2) return badSegments;
+      const segCount = pathObj.closed ? n.length : n.length - 1;
+      for (let i = 0; i < segCount; i++) {
+        const a = n[i];
+        const b = n[(i + 1) % n.length];
+        const segDx = b.x - a.x;
+        const segDy = b.y - a.y;
+        const segLen = Math.hypot(segDx, segDy);
+        if (segLen < 1) continue;
+
+        const hasOut = !!(a.ho && Math.hypot(a.ho.x - a.x, a.ho.y - a.y) > 2);
+        const hasIn = !!(b.hi && Math.hypot(b.hi.x - b.x, b.hi.y - b.y) > 2);
+        if (!hasOut && !hasIn) continue;
+
+        const c1 = hasOut ? a.ho : a;
+        const c2 = hasIn ? b.hi : b;
+        let maxDeviation = 0;
+        for (let k = 1; k < 20; k++) {
+          const pt = evalBezierPt(a, c1, c2, b, k / 20);
+          const cross = Math.abs((pt.x - a.x) * segDy - (pt.y - a.y) * segDx) / segLen;
+          if (cross > maxDeviation) maxDeviation = cross;
+        }
+
+        if (maxDeviation <= 3) continue;
+
+        if ((hasOut && !hasIn) || (!hasOut && hasIn)) {
+          badSegments.push({ segIndex: i + 1, hasOut, hasIn });
+        }
+      }
+      return badSegments;
+    }
+
+    function evaluateAttempt(timeExpired = false) {
+      clearInterval(timerInterval);
+      isDrawing = false;
+
+      const lvl = LEVELS[levelIdx];
+      const count = userPath.nodes.length;
+      const ideal = lvl.idealNodes;
+      const diff = Math.abs(count - ideal);
+      const withinNodeBudget = diff <= 2 && count >= 2;
+      const isClosedAsExpected = !lvl.closed || userPath.closed;
+      const singleVectorCurves = findSingleVectorCurves(userPath);
+      const respectsTwoVectorsRule = singleVectorCurves.length === 0;
+      const acc = computeAccuracy();
+      const timedMode = Number.isFinite(timeLeft);
+
+      let precisionPts = Math.round(acc * 10);
+      let speedPts = (timedMode && acc >= 82 && withinNodeBudget && isClosedAsExpected && respectsTwoVectorsRule) ? timeLeft * 12 : 0;
+      let nodeBonus = 0;
+
+      if (diff === 0 && count >= 2) nodeBonus = 250;
+      else if (diff === 1 && count >= 2) nodeBonus = 100;
+      else if (!withinNodeBudget) {
+        precisionPts = Math.round(precisionPts * 0.4);
+      }
+
+      const earned = Math.max(0, precisionPts + speedPts + nodeBonus);
+      const passed = respectsTwoVectorsRule && acc >= 82 && withinNodeBudget && isClosedAsExpected;
+      lastAttemptPassed = passed;
+
+      if (passed) {
+        totalScore += earned;
+        $('#total-score').textContent = totalScore;
+        playTone(["C5", "E5", "G5", "C6"], "8n", -4);
+        spawnVictoryEffects(lvl.color.hex);
+      } else {
+        playTone(["F4", "D4"], "8n", -4);
+      }
+
+      const badge = $('#res-badge');
+      const title = $('#res-title');
+      const stars = $('#res-stars');
+      const nextBtn = $('#btn-next-modal');
+      const retryBtn = $('#btn-retry-modal');
+
+      if (passed) {
+        badge.textContent = "Niveau Réussi !";
+        badge.className = "text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400";
+        if (acc >= 94 && diff === 0) {
+          title.textContent = "Maîtrise absolue !";
+          stars.textContent = "⭐⭐⭐";
+        } else if (acc >= 88) {
+          title.textContent = "Très beau tracé !";
+          stars.textContent = "⭐⭐☆";
+        } else {
+          title.textContent = "Objectif atteint !";
+          stars.textContent = "★☆☆";
+        }
+        retryBtn.textContent = "Rejouer";
+        nextBtn.textContent = levelIdx < LEVELS.length - 1 ? "Niveau suivant →" : "Recommencer le parcours ↺";
+        nextBtn.className = "flex-1 py-2.5 px-4 rounded-xl bg-[#2f6bff] hover:bg-[#2558d9] font-bold text-sm text-white shadow-lg shadow-blue-600/25 transition";
+      } else if (!respectsTwoVectorsRule) {
+        badge.textContent = "Règle des 2 vecteurs";
+        badge.className = "text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-400";
+        title.textContent = "1 seul vecteur détecté sur une courbe !";
+        stars.textContent = "☆☆☆";
+        retryBtn.textContent = "Recommencer le niveau";
+        nextBtn.textContent = "Continuer à retoucher";
+        nextBtn.className = "flex-1 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 font-bold text-sm text-zinc-950 shadow-lg shadow-amber-500/25 transition";
+      } else {
+        badge.textContent = timeExpired ? "Temps écoulé" : "Tracé incomplet";
+        badge.className = "text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-400";
+        title.textContent = "Le tracé n'est pas encore parfait, continuez !";
+        stars.textContent = "☆☆☆";
+
+        if (timeExpired) {
+          retryBtn.textContent = "Effacer tout";
+          nextBtn.textContent = "Continuer (+20s)";
+        } else {
+          retryBtn.textContent = "Recommencer à zéro";
+          nextBtn.textContent = "Continuer le tracé →";
+        }
+        nextBtn.className = "flex-1 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 font-bold text-sm text-zinc-950 shadow-lg shadow-amber-500/25 transition";
+      }
+
+      $('#res-acc').textContent = `${acc} %`;
+      const bar = $('#res-acc-bar');
+      bar.style.width = `${acc}%`;
+      bar.className = `h-full transition-all duration-500 ${acc >= 88 && respectsTwoVectorsRule ? 'bg-emerald-500' : acc >= 82 && respectsTwoVectorsRule ? 'bg-amber-500' : 'bg-rose-500'}`;
+
+      const nodesEl = $('#res-nodes');
+      if (diff === 0) {
+        nodesEl.textContent = `${count} / ${ideal} (Parfait +250 pts)`;
+        nodesEl.className = "mono font-bold text-emerald-400";
+      } else if (withinNodeBudget) {
+        nodesEl.textContent = `${count} / ${ideal} (Tolérance ±2 acceptée)`;
+        nodesEl.className = "mono font-bold text-amber-400";
+      } else {
+        nodesEl.textContent = `${count} / ${ideal} (Hors limite ±2)`;
+        nodesEl.className = "mono font-bold text-rose-400";
+      }
+
+      $('#res-time').textContent = timedMode ? `${timeLeft}s (+${speedPts} pts)` : 'Mode Débutant (Illimité)';
+      $('#res-points').textContent = passed ? `+${earned} pts` : !respectsTwoVectorsRule ? `0 pt (2 vecteurs / courbe requis)` : `0 pt (82 % requis)`;
+
+      if (!respectsTwoVectorsRule) {
+        const nb = singleVectorCurves.length;
+        $('#res-feedback').textContent = `Règle des 2 vecteurs par courbe : ${nb} segment${nb > 1 ? 's' : ''} courbé${nb > 1 ? 's' : ''} de votre forme ne possède${nb > 1 ? 'nt' : ''} qu'un seul vecteur (poignée). En dessin vectoriel, toute courbe doit être contrôlée par 2 vecteurs : un vecteur sortant au point de départ et un vecteur entrant au point d'arrivée afin de maîtriser sa tension et sa tangence. Veuillez recommencer le tracé en tirant une poignée à chaque extrémité de courbe.`;
+      } else if (!passed) {
+        if (!isClosedAsExpected) {
+          $('#res-feedback').textContent = `Votre tracé n'est pas parfait : la forme doit être fermée. Cliquez sur « Continuer le tracé » puis reliez votre dernier point au point de départ (cercle vert) avant de valider.`;
+        } else if (!withinNodeBudget) {
+          $('#res-feedback').textContent = `Votre tracé n'est pas parfait : vous avez utilisé ${count} points au lieu de ${ideal} (±2 autorisés). Continuez en retirant les points en trop avec l'outil (−) ou en ajustant vos courbes.`;
+        } else {
+          $('#res-feedback').textContent = `Votre tracé n'est pas encore assez fidèle au gabarit (${acc} % au lieu de 82 % minimum). Cliquez sur « Continuer le tracé » et utilisez la flèche blanche (A) pour ajuster les poignées de Bézier.`;
+        }
+      } else {
+        $('#res-feedback').textContent = `Superbe équilibre entre économie de points d'ancrage et tension des courbes de Bézier.`;
+      }
+
+      $('#result-modal').style.display = 'flex';
+    }
+
+    // =========================================================================
+    // MODALE PRÉFÉRENCES (Thème & Difficulté)
+    // =========================================================================
+    let tempTheme = prefTheme;
+    let tempDifficulty = prefDifficulty;
+
+    function refreshPrefsModalButtons() {
+      document.querySelectorAll('.pref-opt-theme').forEach(btn => {
+        const active = btn.getAttribute('data-theme-opt') === tempTheme;
+        btn.classList.toggle('is-selected', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      document.querySelectorAll('.pref-opt-diff').forEach(btn => {
+        const active = btn.getAttribute('data-diff-opt') === tempDifficulty;
+        btn.classList.toggle('is-selected', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+
+    function openPrefsModal() {
+      tempTheme = prefTheme;
+      tempDifficulty = prefDifficulty;
+      refreshPrefsModalButtons();
+      const modal = $('#prefs-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.style.display = 'flex';
+      }
+    }
+
+    function closePrefsModal() {
+      const modal = $('#prefs-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.style.display = 'none';
+      }
+    }
+
+    function applyPrefsChanges() {
+      const diffChanged = prefDifficulty !== tempDifficulty;
+      prefTheme = tempTheme;
+      prefDifficulty = tempDifficulty;
+      applyThemePreference(prefTheme);
+      try {
+        localStorage.setItem('plumeMasterPrefs', JSON.stringify({ theme: prefTheme, difficulty: prefDifficulty }));
+      } catch (e) {}
+      closePrefsModal();
+      if (diffChanged) {
+        startTimer(false);
+      }
+      playTone("E5", "32n", -8);
+    }
+
+    function bindUiEvents() {
+      const on = (sel, event, fn) => {
+        const el = $(sel);
+        if (el) el.addEventListener(event, fn);
+      };
+
+      on('#btn-prefs', 'click', openPrefsModal);
+
+      // Délégation directe sur la modale des préférences pour garantir le clic sur les enfants
+      const prefsModal = $('#prefs-modal');
+      if (prefsModal) {
+        prefsModal.addEventListener('click', e => {
+          if (e.target === prefsModal) {
+            closePrefsModal();
+            return;
+          }
+          const themeBtn = e.target.closest('[data-theme-opt]');
+          if (themeBtn) {
+            tempTheme = themeBtn.getAttribute('data-theme-opt');
+            refreshPrefsModalButtons();
+            playTone("C5", "32n", -14);
+            return;
+          }
+          const diffBtn = e.target.closest('[data-diff-opt]');
+          if (diffBtn) {
+            tempDifficulty = diffBtn.getAttribute('data-diff-opt');
+            refreshPrefsModalButtons();
+            playTone("D5", "32n", -14);
+            return;
+          }
+          if (e.target.closest('#btn-prefs-close') || e.target.closest('#btn-prefs-cancel')) {
+            closePrefsModal();
+            return;
+          }
+          if (e.target.closest('#btn-prefs-save')) {
+            applyPrefsChanges();
+            return;
+          }
+        });
+      }
+
+      // =========================================================================
+      // ÉVÉNEMENTS UI & RACCOURCIS CLAVIER
+      // =========================================================================
+      (function initDelayedToolbarTooltips() {
+        const tooltip = $('#tool-tooltip');
+        if (!tooltip) return;
+        let hoverTimer = null;
+        const DELAY_MS = 1000;
+
+        const hideTooltip = () => {
+          clearTimeout(hoverTimer);
+          hoverTimer = null;
+          tooltip.classList.remove('visible');
+        };
+
+        document.querySelectorAll('#toolbar button[data-label]').forEach(btn => {
+          btn.addEventListener('pointerenter', e => {
+            if (e.pointerType !== 'mouse') return;
+            hideTooltip();
+            hoverTimer = setTimeout(() => {
+              const rect = btn.getBoundingClientRect();
+              tooltip.textContent = btn.dataset.label;
+              tooltip.style.left = `${rect.right + 10}px`;
+              tooltip.style.top = `${rect.top + rect.height / 2 - 14}px`;
+              tooltip.classList.add('visible');
+            }, DELAY_MS);
+          });
+          btn.addEventListener('pointerleave', hideTooltip);
+          btn.addEventListener('pointerdown', hideTooltip);
+        });
+      })();
+
+      on('#btn-start-game', 'click', () => {
+        const intro = $('#intro-modal');
+        if (intro) intro.style.display = 'none';
+        gameActive = true;
+        playTone("C5", "16n");
+        loadLevel(0);
+      });
+
+      on('#tool-pen', 'click', () => setTool('pen'));
+      on('#tool-penp', 'click', () => setTool('penp'));
+      on('#tool-penm', 'click', () => setTool('penm'));
+      on('#tool-direct', 'click', () => setTool('direct'));
+      on('#tool-conv', 'click', () => setTool('conv'));
+
+      on('#btn-zoom-in', 'click', () => zoomAtPoint(1.25));
+      on('#btn-zoom-out', 'click', () => zoomAtPoint(1 / 1.25));
+      on('#btn-zoom-reset', 'click', resetZoom);
+
+      on('#btn-hint-nodes', 'click', () => {
+        showTargetNodes = !showTargetNodes;
+        const btn = $('#btn-hint-nodes');
+        if (btn) btn.classList.toggle('active', showTargetNodes);
+        render();
+      });
+
+      on('#btn-undo', 'click', undoLast);
+      on('#btn-reset', 'click', () => resetUserPath(true));
+
+      on('#btn-sound', 'click', () => {
+        soundOn = !soundOn;
+        const btn = $('#btn-sound');
+        if (btn) btn.textContent = soundOn ? '🔊' : '🔇';
+        if (soundOn) playTone("E5", "32n", -6);
+      });
+
+      on('#btn-validate', 'click', () => {
+        if (userPath.nodes.length >= 2) evaluateAttempt(false);
+      });
+
+      on('#btn-retry-modal', 'click', () => {
+        const modal = $('#result-modal');
+        if (modal) modal.style.display = 'none';
+        loadLevel(levelIdx);
+      });
+
+      on('#btn-next-modal', 'click', () => {
+        const modal = $('#result-modal');
+        if (modal) modal.style.display = 'none';
+        if (lastAttemptPassed) {
+          const next = (levelIdx + 1) % LEVELS.length;
+          loadLevel(next);
+        } else {
+          if (Number.isFinite(timeLeft) && timeLeft <= 0) {
+            timeLeft = 20;
+            updateTimerDisplay();
+          }
+          if (LEVELS[levelIdx].closed && !userPath.closed && userPath.nodes.length >= 2) {
+            isDrawing = true;
+            setTool('pen');
+          } else {
+            setTool('direct');
+          }
+          startTimer(true);
+          render();
+        }
+      });
+
+      window.addEventListener('keydown', e => {
+        const resModal = $('#result-modal');
+        const prefsModal = $('#prefs-modal');
+        if (!gameActive || demoActive || (resModal && resModal.style.display === 'flex') || (prefsModal && prefsModal.style.display === 'flex')) return;
+        const k = e.key.toLowerCase();
+        const mod = e.ctrlKey || e.metaKey;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (!spacePressed) {
+            spacePressed = true;
+            if (!panDrag && svg) svg.style.cursor = 'grab';
+          }
+          return;
+        }
+
+        if (mod && k === 'z') {
+          e.preventDefault();
+          undoLast();
+          return;
+        }
+
+        if (mod && (k === '+' || k === '=' || e.code === 'NumpadAdd')) {
+          e.preventDefault();
+          zoomAtPoint(1.25);
+          return;
+        }
+        if (mod && (k === '-' || k === '_' || e.code === 'NumpadSubtract')) {
+          e.preventDefault();
+          zoomAtPoint(1 / 1.25);
+          return;
+        }
+        if (mod && (k === '0' || e.code === 'Numpad0')) {
+          e.preventDefault();
+          resetZoom();
+          return;
+        }
+
+        if (!mod && k === 'p') setTool('pen');
+        else if (!mod && (k === '+' || k === '=')) setTool('penp');
+        else if (!mod && k === '-') setTool('penm');
+        else if (!mod && k === 'a') setTool('direct');
+        else if (!mod && k === 'c') setTool('conv');
+        else if (k === 'enter') {
+          e.preventDefault();
+          if (isDrawing && !LEVELS[levelIdx].closed && userPath.nodes.length >= 2) {
+            finishOpenPath();
+          } else if (userPath.nodes.length >= 2) {
+            evaluateAttempt(false);
+          }
+        } else if (k === 'escape') {
+          if (isDrawing && userPath.nodes.length >= 2) finishOpenPath();
+        }
+      });
+
+      window.addEventListener('keyup', e => {
+        if (e.code === 'Space') {
+          spacePressed = false;
+          if (!panDrag && svg) svg.style.cursor = '';
+        }
+      });
+    }
+
+    function initApp() {
+      initDomRefs();
+      if (!svg) return;
+      resizeFxCanvas();
+      bindStageEvents();
+      bindUiEvents();
+      bindDemo();
+      populateLevelSelect();
+      loadLevel(0);
+    }
+
+    // =========================================================================
+    // DÉMO ANIMÉE (bouton « Voir la démo ») — générée à partir des nœuds du niveau
+    // =========================================================================
+    let demoActive = false;
+    const D = { raf: 0, step: 0, t: 0, playing: true, speed: 1, last: 0, plan: null, saved: null, key: '' };
+    const DEMO_TIPS = {
+      1: 'Un angle = un clic simple. Ici, aucune poignée : on ne glisse jamais.',
+      2: 'À la base, les poignées montent à la verticale (Maj) ; au sommet, elles sont horizontales et symétriques.',
+      3: 'Placez les 4 points aux points cardinaux ; poignées horizontales/verticales (Maj), longues d’environ 55 % du rayon.',
+      4: 'Tracé ouvert : ne refermez pas, terminez avec Entrée. Les poignées alternent haut / bas pour faire la vague.',
+      5: 'La pointe du haut est un angle vif entre deux courbes : brisez la poignée avec Alt.',
+      9: 'Seulement 2 points, mais des poignées longues et brisées (Alt) aux deux pointes.',
+      12: 'Le point central est posé deux fois (aux croisements) avec des poignées en diagonale.',
+      15: 'Quand le dernier point coïncide avec le premier, on le règle en refermant avec Alt.',
+      18: 'Angles droits = clics simples ; seul le col demande des poignées (Alt).'
+    };
+    const dDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const dLerp = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
+    const dMirror = (n, p) => ({ x: 2 * n.x - p.x, y: 2 * n.y - p.y });
+    const dEase = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    const DIRS = ['vers la droite', 'vers le haut à droite', 'vers le haut', 'vers le haut à gauche', 'vers la gauche', 'vers le bas à gauche', 'vers le bas', 'vers le bas à droite'];
+    const dirWord = (o, p) => DIRS[(Math.round(Math.atan2(-(p.y - o.y), p.x - o.x) / (Math.PI / 4)) + 8) % 8];
+    const snap45 = (o, p) => {
+      const a = Math.atan2(p.y - o.y, p.x - o.x) * 180 / Math.PI;
+      const r = ((a % 45) + 45) % 45;
+      return dDist(o, p) > 25 && Math.min(r, 45 - r) < 0.8;
+    };
+
+    function nodeKind(n) {
+      if (!n.hi && !n.ho) return 'corner';
+      if (n.ho && !n.hi) return 'ho';
+      if (n.hi && !n.ho) return 'hi';
+      const a = { x: n.hi.x - n.x, y: n.hi.y - n.y }, b = { x: n.ho.x - n.x, y: n.ho.y - n.y };
+      const la = Math.hypot(a.x, a.y), lb = Math.hypot(b.x, b.y);
+      if (la && lb && Math.abs(a.x * b.y - a.y * b.x) / (la * lb) < 0.04 && a.x * b.x + a.y * b.y < 0) return 'smooth';
+      return 'cusp';
+    }
+
+    function posWord(n, b) {
+      const fx = (n.x - b.x0) / ((b.x1 - b.x0) || 1), fy = (n.y - b.y0) / ((b.y1 - b.y0) || 1);
+      const h = fx < .28 ? 0 : fx > .72 ? 2 : 1, v = fy < .28 ? 0 : fy > .72 ? 2 : 1;
+      return [['en haut à gauche', 'en haut au centre', 'en haut à droite'],
+              ['à gauche, à mi-hauteur', 'au centre de la forme', 'à droite, à mi-hauteur'],
+              ['en bas à gauche', 'en bas au centre', 'en bas à droite']][v][h];
+    }
+
+    // Coupe chaque courbe à ses points d’inflexion (de Casteljau) : chaque inflexion devient un point d’ancrage à tracer
+    function splitAtInflections(lvl) {
+      const L = lvl.nodes, len = L.length, sc = lvl.closed ? len : len - 1;
+      const O = L.map(n => ({ ...n })), extra = {}, bySeg = {};
+      findInflectionPoints({ nodes: L, closed: lvl.closed }).forEach(ip => {
+        if (ip.atNode) { const i = L.findIndex(n => Math.hypot(n.x - ip.x, n.y - ip.y) < 4); if (i >= 0) O[i].infl = true; return; }
+        let best = 1e9, seg = -1, tt = 0;
+        for (let j = 0; j < sc; j++) {
+          const a = L[j], b = L[(j + 1) % len], c1 = a.ho || a, c2 = b.hi || b;
+          for (let k = 1; k < 200; k++) {
+            const q = evalBezierPt(a, c1, c2, b, k / 200), d = Math.hypot(q.x - ip.x, q.y - ip.y);
+            if (d < best) { best = d; seg = j; tt = k / 200; }
+          }
+        }
+        if (seg >= 0) (bySeg[seg] = bySeg[seg] || []).push(tt);
+      });
+      Object.keys(bySeg).forEach(key => {
+        const j = +key, a = L[j], b = L[(j + 1) % len], ts = bySeg[j].sort((x, y) => y - x);
+        const P = q => ({ x: q.x, y: q.y });
+        let p0 = P(a), p1 = a.ho ? P(a.ho) : P(a), p2 = b.hi ? P(b.hi) : P(b);
+        let p3 = P(b), right = { hi: null }, tPrev = 1;
+        const mids = [], bProxy = right;
+        ts.forEach(t => {
+          const u = t / tPrev, l = (m, n) => ({ x: m.x + (n.x - m.x) * u, y: m.y + (n.y - m.y) * u });
+          const p01 = l(p0, p1), p12 = l(p1, p2), p23 = l(p2, p3), p012 = l(p01, p12), p123 = l(p12, p23), m = l(p012, p123);
+          right.hi = p23;
+          const mid = { x: m.x, y: m.y, hi: p012, ho: p123, infl: true };
+          mids.unshift(mid);
+          right = mid; p1 = p01; p2 = p012; p3 = P(m); tPrev = t;
+        });
+        O[j].ho = p1;
+        O[(j + 1) % len].hi = bProxy.hi;
+        extra[j] = mids;
+      });
+      const out = [];
+      for (let j = 0; j < len; j++) { out.push(O[j]); if (extra[j]) out.push(...extra[j]); }
+      return out;
+    }
+
+    const colOpp = n => {
+      if (!n.hi || !n.ho) return false;
+      const a = { x: n.hi.x - n.x, y: n.hi.y - n.y }, b = { x: n.ho.x - n.x, y: n.ho.y - n.y };
+      const la = Math.hypot(a.x, a.y), lb = Math.hypot(b.x, b.y);
+      return la > 0 && lb > 0 && Math.abs(a.x * b.y - a.y * b.x) / (la * lb) < 0.04 && a.x * b.x + a.y * b.y < 0;
+    };
+    const dRot = (o, p, deg) => {
+      const a = deg * Math.PI / 180, dx = p.x - o.x, dy = p.y - o.y;
+      return { x: o.x + dx * Math.cos(a) - dy * Math.sin(a), y: o.y + dx * Math.sin(a) + dy * Math.cos(a) };
+    };
+    // Les poignées sont solidaires (flèche blanche) seulement si elles sont alignées et opposées au moment du clic
+    const colPos = (n, h, o) => {
+      if (!h || !o) return false;
+      const a = { x: h.x - n.x, y: h.y - n.y }, b = { x: o.x - n.x, y: o.y - n.y };
+      const la = Math.hypot(a.x, a.y), lb = Math.hypot(b.x, b.y);
+      return la > 0 && lb > 0 && Math.abs(a.x * b.y - a.y * b.x) / (la * lb) < 0.03 && a.x * b.x + a.y * b.y < 0;
+    };
+    const dFollow = (n, p, len) => { const d = Math.hypot(p.x - n.x, p.y - n.y) || 1; return { x: n.x - (p.x - n.x) / d * len, y: n.y - (p.y - n.y) / d * len }; };
+
+    // Point de tangence (la courbe prolonge la ligne droite) : le point doit avoir un vecteur couché sur la ligne droite,
+    // solidaire de son jumeau opposé (même longueur que la poignée côté courbe). Un coin (brisure) n'en reçoit pas.
+    const tangentTo = (t, h, q) => {
+      const a = { x: h.x - t.x, y: h.y - t.y }, b = { x: q.x - t.x, y: q.y - t.y };
+      const la = Math.hypot(a.x, a.y), lb = Math.hypot(b.x, b.y);
+      return la > 0 && lb > 0 && Math.abs(a.x * b.y - a.y * b.x) / (la * lb) < 0.04 && a.x * b.x + a.y * b.y < 0;
+    };
+    function addLineHandles(T, closed) {
+      const n = T.length, O = T.map(t => ({ ...t }));
+      T.forEach((t, i) => {
+        const prev = i > 0 ? T[i - 1] : (closed ? T[n - 1] : null);
+        const next = i < n - 1 ? T[i + 1] : (closed ? T[0] : null);
+        if (t.ho && !t.hi && prev && !prev.ho && tangentTo(t, t.ho, prev)) {
+          const d = Math.hypot(prev.x - t.x, prev.y - t.y), L = Math.hypot(t.ho.x - t.x, t.ho.y - t.y);
+          if (d > 1) { O[i].hi = { x: t.x + (prev.x - t.x) / d * L, y: t.y + (prev.y - t.y) / d * L }; O[i].junction = true; }
+        } else if (t.hi && !t.ho && next && !next.hi && tangentTo(t, t.hi, next)) {
+          const d = Math.hypot(next.x - t.x, next.y - t.y), L = Math.hypot(t.hi.x - t.x, t.hi.y - t.y);
+          if (d > 1) { O[i].ho = { x: t.x + (next.x - t.x) / d * L, y: t.y + (next.y - t.y) / d * L }; O[i].junction = true; }
+        }
+      });
+      return O;
+    }
+
+    // Un point presque lisse (poignées à moins de ~11° de l'alignement) n'est pas un pic : on l'aligne, on ne brise pas ses vecteurs
+    function smoothify(T) {
+      return T.map(t => {
+        if (!t.hi || !t.ho) return t;
+        const a = { x: t.hi.x - t.x, y: t.hi.y - t.y }, b = { x: t.ho.x - t.x, y: t.ho.y - t.y };
+        const la = Math.hypot(a.x, a.y), lb = Math.hypot(b.x, b.y);
+        const r = la && lb ? Math.abs(a.x * b.y - a.y * b.x) / (la * lb) : 1;
+        if (r >= 0.04 && r < 0.2 && a.x * b.x + a.y * b.y < 0) return { ...t, hi: dFollow(t, t.ho, la) };
+        return t;
+      });
+    }
+
+    function buildDemoPlan(lvl) {
+      const T = addLineHandles(smoothify(splitAtInflections(lvl).map(n => { const o = { x: n.x, y: n.y }; if (n.hi) o.hi = { ...n.hi }; if (n.ho) o.ho = { ...n.ho }; if (n.infl) o.infl = true; return o; })), lvl.closed);
+      let dup = null;
+      if (lvl.closed && T.length > 2 && dDist(T[T.length - 1], T[0]) < 14) dup = T.pop();
+      const N = T.length;
+      const xs = T.map(n => n.x), ys = T.map(n => n.y);
+      const bb = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+      const center = { x: (bb.x0 + bb.x1) / 2, y: (bb.y0 + bb.y1) / 2 };
+      const mv = (f, to, x) => ({ dur: Math.min(1.2, .45 + dDist(f, to) / 600), cur: [f, to], ...x });
+      const stay = (p, d, x) => ({ dur: d, cur: [p, p], ...x });
+      const kinds = T.map(nodeKind);
+      const infl = T.map((n, i) => n.infl ? { x: n.x, y: n.y, idx: i } : null).filter(Boolean);
+      const marks = T.map((t, i) => ({ x: t.x, y: t.y, idx: i, type: t.infl ? 'infl' : (kinds[i] === 'smooth' || t.junction) ? 'tang' : 'brisure' }));
+      const nc = kinds.filter(k => k === 'corner').length, ns_ = kinds.filter(k => k === 'smooth').length, nm = N - nc - ns_;
+      const comp = [nc && `${nc} angle${nc > 1 ? 's' : ''} (clic simple)`, ns_ && `${ns_} point${ns_ > 1 ? 's' : ''} lisse${ns_ > 1 ? 's' : ''} (clic-glissé)`, nm && `${nm} point${nm > 1 ? 's' : ''} à poignées indépendantes`].filter(Boolean).join(' · ');
+      const sg = i => (i % 2 ? -9 : 9);
+      const S = T.map(() => ({}));
+      const steps = [];
+      steps.push({ title: 'Activer l’outil Plume', phases: [
+        { dur: 2.4, txt: `Ce tracé : ${N} points d’ancrage — ${comp}. ${lvl.closed ? 'Forme fermée.' : 'Tracé ouvert.'}` },
+        { dur: 4.2, inflAll: true, txt: 'Types de points : ' + [marks.some(m => m.type === 'brisure') && '△ brisure (pic ou coin : on brise les vecteurs avec OPT/ALT, ou on clique sans glisser)', marks.some(m => m.type === 'tang') && '○ tangence (courbe lisse : vecteurs alignés)', marks.some(m => m.type === 'infl') && '◇ inflexion (la courbe change de sens : point d’ancrage obligatoire)'].filter(Boolean).join(' · ') + '.' },
+        { dur: 2.6, txt: 'Méthode : on pose d’abord tous les points au bon endroit en étirant les poignées à peu près, on termine le tracé, puis on affine les poignées avec la flèche blanche (A).' },
+        { dur: 1.5, keys: ['P'], pulseTool: 'pen', sfx: 'tick', txt: 'Appuyez sur la touche P pour activer l’outil Plume (ou cliquez sur son icône à gauche).' }
+      ] });
+      let cur = null, explained = false;
+      T.forEach((t, i) => {
+        const k = kinds[i], n = i + 1, ph = [], g = { x: t.x, y: t.y, n };
+        const mtype = marks[i].type;
+        const detail = { corner: 'angle', ho: 'angle puis courbe', hi: 'courbe puis angle', cusp: 'pic' }[k];
+        const lbl = mtype === 'infl' ? 'point d’inflexion ◇' : mtype === 'tang' ? 'point de tangence ○' : `point de brisure △${detail ? ' : ' + detail : ''}`;
+        const intro = `Point ${n}/${N} : placez-le ${posWord(t, bb)} (${lbl}).${t.infl ? ' ◇ La courbe change de sens ici : un point d’ancrage y est nécessaire.' : ''}${t.junction ? ' Point de tangence : un vecteur est couché sur la ligne droite, solidaire de son jumeau opposé côté courbe.' : ''}`;
+        const alt = k === 'ho' ? ['Alt'] : [];
+        const broken = k === 'cusp' && !colOpp(t) && i > 0;
+        const from0 = cur || { x: t.x - 90, y: t.y + 70 };
+        ph.push({ dur: .55, ghost: g, txt: intro, callout: { t: `Point ${n}`, p: t } });
+        ph.push(mv(from0, t, { ghost: g, preview: i > 0, txt: intro }));
+        const out0 = k === 'hi' ? dMirror(t, t.hi) : t.ho;
+        const out = out0 ? dRot(t, out0, sg(i)) : null;
+        ph.push(stay(t, .3, { pressed: true, keys: alt, sfx: i === 0 ? 'first' : 'place', fn: a => a.push({ x: t.x, y: t.y }),
+          txt: k === 'corner' ? 'Cliquez sans glisser : angle net, aucune poignée.' : (k === 'ho' ? 'Maintenez Alt, puis cliquez et gardez le bouton enfoncé.' : 'Cliquez et gardez le bouton enfoncé…'),
+          callout: { t: k === 'corner' ? 'Clic' : 'Clic + glisser', p: t } }));
+        if (k === 'corner') {
+          ph.push(stay(t, .45, { txt: 'Relâchez : le point est posé.' }));
+          cur = t;
+        } else if (broken) {
+          const hiA = dRot(t, t.hi, sg(i)), hoA = dRot(t, t.ho, sg(i));
+          const e1 = dMirror(t, hiA);
+          ph.push({ dur: Math.min(1.4, .7 + dDist(t, e1) / 260), cur: [t, e1], pressed: true, sfx: 'drag', guide: { a: t, b: hiA }, hl: { i, part: 'ho' },
+            txt: `Glissez ${dirWord(t, e1)} : la poignée entrante se place à l’opposé (${dirWord(t, hiA)}) et termine la courbe précédente. Approximatif : on affinera à la fin.`, callout: { t: 'Glisser', p: e1 },
+            fn: (a, u) => { const nd = a[i]; nd.ho = dLerp(t, e1, u); nd.hi = dMirror(nd, nd.ho); } });
+          ph.push(stay(e1, .4, { txt: 'Relâchez : la courbe précédente est terminée.' }));
+          ph.push(stay(e1, .3, { pressed: true, keys: ['Alt'], sfx: 'alt', hl: { i, part: 'ho' }, guide: { a: t, b: hoA }, txt: 'Maintenez Alt et saisissez la poignée sortante : elle servira à la deuxième courbe.' }));
+          ph.push({ dur: Math.min(1.3, .7 + dDist(e1, hoA) / 260), cur: [e1, hoA], pressed: true, keys: ['Alt'], sfx: 'drag', guide: { a: t, b: hoA }, hl: { i, part: 'ho' },
+            txt: `Avec Alt, tirez-la ${dirWord(t, hoA)} pour la deuxième courbe : elle bouge seule, la poignée entrante ne change pas.`, callout: { t: 'Alt + glisser', p: hoA },
+            fn: (a, u) => { a[i].ho = dLerp(e1, hoA, u); } });
+          ph.push(stay(hoA, .45, { txt: 'Relâchez : la pointe est créée.' }));
+          S[i] = { hi: hiA, ho: hoA };
+          cur = hoA;
+        } else {
+          let dtxt;
+          if (k === 'smooth' && !explained) { explained = true; dtxt = `Glissez ${dirWord(t, out)} : deux poignées symétriques sortent du point et donnent la direction de la courbe. Inutile d’être parfait : on les ajustera à la fin avec la flèche blanche.`; }
+          else if (k === 'ho') dtxt = `Glissez ${dirWord(t, out)} : avec Alt, seule la poignée sortante est créée, sans symétrique. Approximatif : on affinera à la fin.`;
+          else if (k === 'hi') dtxt = `Glissez ${dirWord(t, out)} : la poignée entrante se place à l’opposé (${dirWord(t, t.hi)}). Approximatif : on affinera à la fin.`;
+          else if (k === 'cusp') dtxt = `Glissez ${dirWord(t, out)} pour étirer les poignées. La pointe sera réglée à la fin avec la flèche blanche.`;
+          else dtxt = `Glissez ${dirWord(t, out)} : étirez les poignées, à peu près.`;
+          ph.push({ dur: Math.min(1.4, .7 + dDist(t, out) / 260), cur: [t, out], pressed: true, keys: alt, sfx: 'drag',
+            guide: { a: t, b: out }, hl: { i, part: 'ho' }, txt: dtxt, callout: { t: 'Glisser', p: out },
+            fn: (a, u) => { const nd = a[i]; nd.ho = dLerp(t, out, u); if (k !== 'ho') nd.hi = dMirror(nd, nd.ho); } });
+          ph.push(stay(out, .45, { txt: 'Relâchez : le point est posé.' }));
+          S[i] = k === 'ho' ? { ho: out } : { ho: out, hi: dMirror(t, out) };
+          cur = out;
+          if (k === 'hi') {
+            ph.push(mv(out, t, { txt: 'Revenez sur le point (sans glisser) pour retirer la poignée sortante.' }));
+            ph.push(stay(t, .35, { pressed: true, sfx: 'tick', txt: 'Un simple clic sur le dernier point…', callout: { t: 'Clic', p: t } }));
+            ph.push(stay(t, .6, { fn: a => { delete a[i].ho; }, txt: '…supprime sa poignée sortante : il ne reste que la poignée entrante.' }));
+            S[i] = { hi: S[i].hi };
+            cur = t;
+          }
+        }
+        steps.push({ title: `Point ${n} / ${N}`, phases: ph });
+      });
+      const t0 = T[0], lastN = T[N - 1];
+      if (lvl.closed) {
+        const g0 = { x: t0.x, y: t0.y, n: '↺', ring: true };
+        const k0 = kinds[0];
+        let mode = null, hiT = null;
+        if (dup && dup.hi) { mode = 'alt'; hiT = dRot(t0, dup.hi, -9); }
+        else if (k0 === 'smooth') mode = 'smooth';
+        else if (k0 === 'cusp' || k0 === 'hi') { mode = 'alt'; hiT = dRot(t0, t0.hi, -9); }
+        const ct = mode === 'smooth' ? 'Revenez sur le premier point : un halo apparaît. Cliquez et glissez (pas un simple clic) pour ressortir ses poignées, sinon il manquera le vecteur entrant.'
+                 : mode === 'alt' ? 'Revenez sur le premier point, puis cliquez-glissez avec Alt, à l’opposé de la poignée entrante voulue : sans ce glissé, le vecteur entrant manquerait.'
+                 : 'Revenez sur le premier point : un halo apparaît. Un clic ferme la forme.';
+        const so = S[0].ho;
+        const endP = mode === 'smooth' ? so : mode === 'alt' ? dMirror(t0, hiT) : t0;
+        const cl = [
+          { dur: .6, ghost: g0, txt: ct, callout: { t: 'Premier point', p: t0 } },
+          mv(cur, t0, { ghost: g0, preview: true, txt: ct }),
+          stay(t0, .4, { pressed: true, sfx: 'close', keys: mode === 'alt' ? ['Alt'] : [], ghost: g0, fn: (a, u, c) => { c.closed = true; },
+            txt: mode ? 'Cliquez sur le premier point et gardez le bouton enfoncé : la forme se ferme.' : 'Clic sur le premier point : la forme se ferme.', callout: { t: mode ? 'Clic + glisser' : 'Clic', p: t0 } })
+        ];
+        if (mode === 'smooth') {
+          cl.push({ dur: 1.1, cur: [t0, so], pressed: true, sfx: 'drag', guide: { a: t0, b: so }, hl: { i: 0, part: 'ho' },
+            txt: `Glissez ${dirWord(t0, so)}, comme au départ : les deux poignées ressortent, symétriques.`, callout: { t: 'Glisser', p: so },
+            fn: (a, u) => { a[0].ho = dLerp(t0, so, u); a[0].hi = dMirror(a[0], a[0].ho); } });
+        } else if (mode === 'alt') {
+          cl.push({ dur: 1.1, cur: [t0, endP], pressed: true, keys: ['Alt'], sfx: 'alt', guide: { a: t0, b: hiT }, hl: { i: 0, part: 'hi' },
+            txt: 'Glissez à l’opposé : la poignée entrante du premier point se place à peu près à l’endroit du guide.', fn: (a, u) => { a[0].hi = dLerp(t0, hiT, u); } });
+          S[0].hi = hiT;
+        }
+        cl.push(stay(endP, .7, { txt: mode ? 'Relâchez : forme fermée, avec ses deux vecteurs ✓' : 'Relâchez : forme fermée ✓' }));
+        steps.push({ title: 'Fermer le tracé', phases: cl });
+        cur = endP;
+      } else {
+        steps.push({ title: 'Terminer le tracé', phases: [
+          { dur: .8, txt: 'Le tracé est ouvert : ne cliquez pas sur le premier point.' },
+          { dur: 1.3, keys: ['Entrée'], sfx: 'close', fn: (a, u, c) => { c.finished = true; }, callout: { t: 'Entrée', p: lastN }, txt: 'Appuyez sur Entrée pour terminer (ou double-cliquez sur le dernier point).' }
+        ] });
+      }
+      // ---- Retouche à la flèche blanche : place précisément chaque poignée ----
+      const fixes = [];
+      let c2 = cur;
+      T.forEach((t, i) => {
+        const ph = [], s = S[i];
+        const tHi = t.hi || (i === 0 && dup ? dup.hi : null);
+        let hoP = s.ho, hiP = s.hi;
+        const sym0 = colPos(t, hiP, hoP), lenHi = hiP ? dDist(t, hiP) : 0;
+        if (t.ho && (!hoP || dDist(hoP, t.ho) > 2)) {
+          const f = hoP, gd = { a: t, b: t.ho }, hl = { i, part: 'ho' };
+          ph.push(mv(c2, f, { guide: gd, hl, txt: `Point ${i + 1} : approchez-vous de la poignée sortante.` }));
+          ph.push(stay(f, .3, { pressed: true, guide: gd, hl, sfx: 'tick', txt: 'Cliquez sur la poignée et gardez le bouton enfoncé.' }));
+          ph.push({ dur: Math.min(1.3, .7 + dDist(f, t.ho) / 260), cur: [f, t.ho], pressed: true, guide: gd, hl, sfx: 'drag', callout: { t: 'Ajuster', p: t.ho },
+            txt: `Glissez-la ${dirWord(t, t.ho)} jusqu’au repère pointillé.${sym0 ? ' L’autre poignée suit en miroir.' : ''}`,
+            fn: (a, u) => { const nd = a[i]; nd.ho = dLerp(f, t.ho, u); if (sym0) nd.hi = dFollow(nd, nd.ho, lenHi); } });
+          ph.push(stay(t.ho, .4, { txt: 'Relâchez.' }));
+          c2 = t.ho; hoP = t.ho; if (sym0) hiP = dFollow(t, t.ho, lenHi);
+        }
+        if (tHi && (!hiP || dDist(hiP, tHi) > 2)) {
+          const f = hiP, symH = colPos(t, hiP, hoP), altH = symH && !colOpp(t), hoLen = hoP ? dDist(t, hoP) : 0;
+          const gd = { a: t, b: tHi }, hl = { i, part: 'hi' };
+          ph.push(mv(c2, f, { guide: gd, hl, txt: altH ? `Point ${i + 1} : approchez-vous de la poignée entrante.` : `Point ${i + 1} : saisissez la poignée entrante.` }));
+          ph.push(stay(f, .3, { pressed: true, guide: gd, hl, keys: altH ? ['Alt'] : [], sfx: altH ? 'alt' : 'tick', txt: altH ? 'Maintenez Alt, puis cliquez sur la poignée entrante : la symétrie sera brisée.' : 'Cliquez sur la poignée et gardez le bouton enfoncé.' }));
+          ph.push({ dur: Math.min(1.3, .7 + dDist(f, tHi) / 260), cur: [f, tHi], pressed: true, guide: gd, hl, keys: altH ? ['Alt'] : [], sfx: 'drag', callout: { t: altH ? 'Alt + ajuster' : 'Ajuster', p: tHi },
+            txt: altH ? `Avec Alt, tirez-la ${dirWord(t, tHi)} : elle bouge seule, l’autre poignée ne change pas.` : `Glissez-la ${dirWord(t, tHi)} jusqu’au repère pointillé.`,
+            fn: (a, u) => { const nd = a[i]; nd.hi = dLerp(f, tHi, u); if (symH && !altH) nd.ho = dFollow(nd, nd.hi, hoLen); } });
+          ph.push(stay(tHi, .4, { txt: 'Relâchez.' }));
+          c2 = tHi;
+        }
+        if (ph.length) fixes.push({ title: `Retouche · point ${i + 1} / ${N}`, phases: ph });
+      });
+      if (fixes.length) {
+        steps.push({ title: 'Prendre la flèche blanche', phases: [
+          { dur: 2.4, txt: 'Le tracé est terminé, mais les poignées sont approximatives. On les affine maintenant, une par une.' },
+          { dur: 1.6, keys: ['A'], pulseTool: 'direct', tool: 'direct', sfx: 'tick', txt: 'Appuyez sur A pour prendre la flèche blanche (Sélection directe) : elle déplace points et poignées.' }
+        ] });
+        fixes.forEach(f => steps.push(f));
+      }
+      steps.push({ title: 'À vous de jouer !', phases: [
+        { dur: 3.2, celebrate: true, sfx: 'win', txt: `✓ ${N} points d’ancrage posés. ${DEMO_TIPS[lvl.id] || 'Astuce : placez les points aux extrémités et aux changements de direction — moins de points, courbe plus propre.'}` }
+      ] });
+      let prev = '';
+      steps.forEach(s => s.phases.forEach(p => { p.txt = p.txt || prev; prev = p.txt; }));
+      steps.forEach(s => { s.total = s.phases.reduce((a, p) => a + p.dur, 0); });
+      return { steps, center, infl, marks, N };
+    }
+
+    function demoEval(si, t) {
+      const ns = [], c = { closed: false, finished: false };
+      let cur = null, cp = null, pk = 0, cu = 0, tool = 'pen', toolOn = false;
+      const S = D.plan.steps;
+      for (let s = 0; s <= si; s++) {
+        let rem = s < si ? Infinity : t;
+        const phs = S[s].phases;
+        for (let k = 0; k < phs.length; k++) {
+          const p = phs[k];
+          const u = Math.min(1, Math.max(0, rem / p.dur)), e = dEase(u);
+          if (p.fn) p.fn(ns, e, c);
+          if (p.cur) cur = dLerp(p.cur[0], p.cur[1], e);
+          if (p.pulseTool) toolOn = true;
+          if (p.tool && (s < si || rem >= p.dur || k === phs.length - 1 || rem >= 0)) tool = p.tool;
+          if (s === si && (rem < p.dur || k === phs.length - 1)) { cp = p; pk = k; cu = u; break; }
+          rem -= p.dur;
+        }
+      }
+      return { ns, c, cur, cp: cp || {}, pk, cu, s: si, tool, toolOn };
+    }
+
+    function demoDraw(st) {
+      const lvl = LEVELS[levelIdx], col = lvl.color.hex, p = st.cp, ns = st.ns, cen = D.plan.center;
+      let h = '';
+      const d = pathToD({ nodes: ns, closed: st.c.closed });
+      if (p.celebrate && d) h += `<path d="${d}" fill="none" stroke="#10b981" stroke-width="11" opacity=".28" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (d) h += `<path d="${d}" fill="${st.c.closed ? 'rgba(47,107,255,0.14)' : 'none'}" stroke="#2f6bff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (p.preview && ns.length && st.cur) {
+        h += `<path d="${pathToD({ nodes: [ns[ns.length - 1], { x: st.cur.x, y: st.cur.y }], closed: false })}" fill="none" stroke="#5b8cff" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+      }
+      if (p.guide) {
+        h += `<line x1="${p.guide.a.x}" y1="${p.guide.a.y}" x2="${p.guide.b.x}" y2="${p.guide.b.y}" stroke="${col}" stroke-width="2" stroke-dasharray="5 4"/>` +
+             `<circle cx="${p.guide.b.x}" cy="${p.guide.b.y}" r="8" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="2 2"/>`;
+      }
+      if (p.ghost) {
+        const g = p.ghost;
+        h += g.ring
+          ? `<circle class="pulse-ring" cx="${g.x}" cy="${g.y}" r="13" fill="rgba(47,107,255,0.2)" stroke="#5b8cff" stroke-width="2"/>`
+          : `<circle class="pulse-ring" cx="${g.x}" cy="${g.y}" r="13" fill="none" stroke="${col}" stroke-width="2.4" stroke-dasharray="4 3"/>` +
+            `<text x="${g.x + 16}" y="${g.y - 12}" fill="${col}" font-size="13" font-weight="800">${g.n}</text>`;
+      }
+      const curNode = (st.s >= 1 && st.s <= D.plan.N) ? st.s - 1 : -1;
+      const MK = { infl: ['#38bdf8', 'Inflexion'], tang: ['#34d399', 'Tangence'], brisure: ['#f43f5e', 'Brisure'] };
+      const shape = (type, x, y, r, fill) => type === 'infl'
+        ? `<polygon points="${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}" fill="${fill}" stroke="${MK.infl[0]}" stroke-width="2"/>`
+        : type === 'brisure'
+          ? `<polygon points="${x},${y - r - 1} ${x + r},${y + r * .75} ${x - r},${y + r * .75}" fill="${fill}" stroke="${MK.brisure[0]}" stroke-width="2" stroke-linejoin="round"/>`
+          : `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${MK.tang[0]}" stroke-width="2"/>`;
+      D.plan.marks.forEach(q => {
+        if (!(p.inflAll || ns.length > q.idx)) return;
+        const c = MK[q.type][0];
+        h += shape(q.type, q.x, q.y, 12, 'none');
+        if (p.inflAll || q.idx === curNode) h += `<text x="${q.x + 15}" y="${q.y + 24}" fill="${c}" font-size="10.5" font-weight="700" stroke="#0f172a" stroke-width="3" paint-order="stroke">${MK[q.type][1]}</text>`;
+      });
+      const present = ['brisure', 'tang', 'infl'].filter(t => D.plan.marks.some(m => m.type === t));
+      h += `<g transform="translate(78,${600 - present.length * 22 - 10})"><rect width="128" height="${present.length * 22 + 8}" rx="8" fill="#0f172a" fill-opacity=".88" stroke="#334155"/>` +
+        present.map((t, i) => shape(t, 18, 19 + i * 22, 7, 'none') + `<text x="34" y="${23 + i * 22}" fill="${MK[t][0]}" font-size="11.5" font-weight="700">${MK[t][1]}</text>`).join('') + '</g>';
+      ns.forEach((n, i) => {
+        ['hi', 'ho'].forEach(k => {
+          if (!n[k]) return;
+          const act = p.hl && p.hl.i === i && p.hl.part === k;
+          h += `<line x1="${n.x}" y1="${n.y}" x2="${n[k].x}" y2="${n[k].y}" stroke="#60a5fa" stroke-width="1.2"/>` +
+               `<circle cx="${n[k].x}" cy="${n[k].y}" r="${act ? 6 : 4.2}" fill="#16161a" stroke="${act ? '#f59e0b' : '#60a5fa'}" stroke-width="${act ? 2.8 : 1.8}"/>`;
+        });
+        h += `<rect x="${n.x - 4.5}" y="${n.y - 4.5}" width="9" height="9" fill="${i === ns.length - 1 ? '#2f6bff' : '#ffffff'}" stroke="${i === 0 ? '#10b981' : '#2f6bff'}" stroke-width="1.6"/>` +
+             `<g transform="translate(${n.x + 10},${n.y - 10})"><circle r="8" fill="#0f172a" stroke="${col}" stroke-width="1.4"/><text y="3.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${i + 1}</text></g>`;
+      });
+      if (p.callout) {
+        const q = p.callout.p, ctext = p.callout.t.replace(/\bAlt\b/g, 'OPT/ALT'), w = ctext.length * 6.8 + 20;
+        let vx = q.x - cen.x, vy = q.y - cen.y; const vl = Math.hypot(vx, vy) || 1;
+        const bx = Math.min(840 - w / 2, Math.max(60 + w / 2, q.x + vx / vl * 52)), by = Math.min(580, Math.max(30, q.y + vy / vl * 52));
+        h += `<line x1="${q.x}" y1="${q.y}" x2="${bx}" y2="${by}" stroke="${col}" stroke-width="1.2" opacity=".8"/>` +
+             `<g><rect x="${bx - w / 2}" y="${by - 12}" width="${w}" height="24" rx="12" fill="#0f172a" fill-opacity=".92" stroke="${col}" stroke-width="1.4"/>` +
+             `<text x="${bx}" y="${by + 4}" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">${ctext}</text></g>`;
+      }
+      if (p.celebrate) h += `<g transform="translate(${cen.x},34)"><rect x="-70" y="-15" width="140" height="30" rx="15" fill="#059669" stroke="#6ee7b7" stroke-width="1.6"/><text y="5" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">✓ Tracé terminé</text></g>`;
+      if (st.cur) {
+        const c = st.cur, down = !!p.pressed;
+        if (down) h += `<circle class="pulse-ring" cx="${c.x}" cy="${c.y}" r="14" fill="none" stroke="#f59e0b" stroke-width="2.4"/>`;
+        if (st.tool === 'direct') { h += `<g transform="translate(${c.x},${c.y}) scale(${down ? .88 : 1})"><path d="M0 0 L0 17 L4.6 13 L7.6 20 L10.2 18.8 L7.3 12 L13 12 Z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></g>`; } else { h += `<g transform="translate(${c.x},${c.y}) scale(${down ? .88 : 1})"><path d="M6 -18 L18 -6 L32 -20 L20 -32 Z" fill="#2f6bff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/><path d="M0 0 L2 -12 L6 -18 L18 -6 L12 -2 Z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/><line x1="0" y1="0" x2="7" y2="-7" stroke="#111" stroke-width="1.2"/><circle cx="8.5" cy="-8.5" r="2" fill="#111"/></g>`; }
+        let kx = c.x + 18;
+        (p.keys || []).forEach(k => {
+          const kl = k === 'Alt' ? 'OPT / ALT' : k;
+          const w = 16 + kl.length * 7.5;
+          h += `<g transform="translate(${kx},${c.y + 24})"><rect width="${w}" height="22" rx="6" fill="#2f6bff" stroke="#93c5fd" stroke-width="1.5"/><text x="${w / 2}" y="15" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="800">${kl}</text></g>`;
+          kx += w + 5;
+        });
+      }
+      $('#layer-demo').innerHTML = h;
+    }
+
+    function demoSfx(k) {
+      const m = { tick: ['C4', '32n', -8], first: ['C5', '32n', -6], place: ['E5', '32n', -6], drag: ['A4', '32n', -10], alt: ['D5', '32n', -8], close: ['G5', '16n', -6], win: [['C5', 'E5', 'G5', 'C6'], '8n', -4] }[k];
+      if (m) playTone(m[0], m[1], m[2]);
+    }
+
+    function demoPanel(st) {
+      const play = $('#demo-play');
+      if (play) play.textContent = D.playing ? '⏸' : '▶';
+      const key = st.s + ':' + st.pk;
+      if (key === D.key) return;
+      D.key = key;
+      if (D.playing && st.cp.sfx) demoSfx(st.cp.sfx);
+      const S = D.plan.steps, p = st.cp;
+      $('#demo-title').textContent = S[st.s].title;
+      $('#demo-count').textContent = `Étape ${st.s + 1} / ${S.length}`;
+      $('#demo-text').textContent = (p.txt || '').replace(/\bAlt\b/g, 'OPT (Mac) / ALT (Win)');
+      $('#demo-keys').innerHTML = (p.keys || []).map(k => k === 'Alt' ? '<span class="demo-keygrp"><kbd class="demo-key on">OPT</kbd><span class="demo-os">Mac</span><span class="demo-os">/</span><kbd class="demo-key on">ALT</kbd><span class="demo-os">Win</span></span>' : `<kbd class="demo-key on">${k}</kbd>`).join('') + (p.pressed ? '<span class="demo-chip">🖱 bouton enfoncé</span>' : '');
+      document.querySelectorAll('#demo-seg .demo-seg').forEach((el, i) => {
+        el.classList.toggle('done', i < st.s);
+        el.classList.toggle('cur', i === st.s);
+      });
+      const tp = $('#tool-pen'), td = $('#tool-direct');
+      const onTool = st.toolOn ? st.tool : null;
+      ['pen', 'direct'].forEach(id => {
+        const e = $('#tool-' + id);
+        if (e) e.classList.toggle('active', (onTool || tool) === id);
+      });
+      [['pen', tp], ['direct', td]].forEach(([id, el]) => {
+        if (!el) return;
+        el.classList.toggle('demo-glow', onTool === id);
+        el.classList.toggle('demo-pulse', p.pulseTool === id);
+      });
+    }
+
+    function demoTick(ts) {
+      if (!demoActive) return;
+      const dt = Math.min(.05, (ts - D.last) / 1000);
+      D.last = ts;
+      if (D.playing) {
+        D.t += dt * D.speed;
+        const total = D.plan.steps[D.step].total;
+        if (D.t >= total) {
+          if (D.step < D.plan.steps.length - 1) { D.step++; D.t = 0; }
+          else { D.t = total; D.playing = false; }
+        }
+      }
+      const st = demoEval(D.step, D.t);
+      demoDraw(st);
+      demoPanel(st);
+      D.raf = requestAnimationFrame(demoTick);
+    }
+
+    function demoGoto(i, play = true) {
+      D.step = Math.max(0, Math.min(D.plan.steps.length - 1, i));
+      D.t = 0; D.key = ''; D.playing = play;
+    }
+
+    function startDemo() {
+      if (demoActive || !gameActive) return;
+      demoActive = true;
+      D.saved = { zoom: zoomLevel, px: panX, py: panY, timer: Number.isFinite(timeLeft) && timeLeft > 0 };
+      clearInterval(timerInterval);
+      resetZoom();
+      document.body.classList.add('demo-mode');
+      LUser.style.display = 'none';
+      LUi.style.display = 'none';
+      D.plan = buildDemoPlan(LEVELS[levelIdx]);
+      $('#demo-seg').innerHTML = D.plan.steps.map((s, i) => `<span class="demo-seg" data-i="${i}" title="${s.title}"></span>`).join('');
+      demoGoto(0, true);
+      $('#demo-panel').style.display = 'block';
+      D.last = performance.now();
+      D.raf = requestAnimationFrame(demoTick);
+    }
+
+    function stopDemo() {
+      if (!demoActive) return;
+      demoActive = false;
+      cancelAnimationFrame(D.raf);
+      $('#layer-demo').innerHTML = '';
+      $('#demo-panel').style.display = 'none';
+      LUser.style.display = '';
+      LUi.style.display = '';
+      document.body.classList.remove('demo-mode');
+      setTool(tool);
+      ['#tool-pen', '#tool-direct'].forEach(q => { const e = $(q); if (e) e.classList.remove('demo-glow', 'demo-pulse'); });
+      zoomLevel = D.saved.zoom; panX = D.saved.px; panY = D.saved.py;
+      applyViewportTransform();
+      if (D.saved.timer && gameActive) startTimer(true);
+      render();
+    }
+
+    function bindDemo() {
+      const on = (s, fn) => { const el = $(s); if (el) el.addEventListener('click', fn); };
+      on('#btn-demo', startDemo);
+      on('#demo-close', stopDemo);
+      on('#demo-try', stopDemo);
+      on('#demo-play', () => {
+        if (!D.playing && D.step === D.plan.steps.length - 1 && D.t >= D.plan.steps[D.step].total) demoGoto(0, true);
+        else D.playing = !D.playing;
+      });
+      on('#demo-prev', () => demoGoto(D.t > 1 ? D.step : D.step - 1, D.playing));
+      on('#demo-next', () => demoGoto(D.step + 1, D.playing));
+      on('#demo-replay', () => demoGoto(0, true));
+      on('#demo-speed', () => {
+        const sp = [1, 1.5, 2, 0.5];
+        D.speed = sp[(sp.indexOf(D.speed) + 1) % sp.length];
+        $('#demo-speed').textContent = D.speed + '×';
+      });
+      const hd = $('#demo-head');
+      if (hd) hd.addEventListener('pointerdown', e => {
+        if (e.target.closest('button')) return;
+        const pn = $('#demo-panel'), r = pn.getBoundingClientRect(), pr = pn.offsetParent.getBoundingClientRect();
+        const dx = e.clientX - r.left, dy = e.clientY - r.top;
+        hd.setPointerCapture(e.pointerId);
+        hd.style.cursor = 'grabbing';
+        const mvf = ev => {
+          const x = Math.max(0, Math.min(pr.width - r.width, ev.clientX - dx - pr.left));
+          const y = Math.max(0, Math.min(pr.height - r.height, ev.clientY - dy - pr.top));
+          pn.style.cssText += `;left:${x}px;top:${y}px;right:auto;bottom:auto;transform:none`;
+        };
+        const up = () => { hd.style.cursor = 'grab'; hd.removeEventListener('pointermove', mvf); hd.removeEventListener('pointerup', up); };
+        hd.addEventListener('pointermove', mvf);
+        hd.addEventListener('pointerup', up);
+      });
+      const seg = $('#demo-seg');
+      if (seg) seg.addEventListener('click', e => { const s = e.target.closest('.demo-seg'); if (s) demoGoto(parseInt(s.dataset.i, 10), D.playing); });
+      window.addEventListener('keydown', e => {
+        if (!demoActive) return;
+        if (e.key === 'Escape') stopDemo();
+        else if (e.code === 'Space') { e.preventDefault(); $('#demo-play').click(); }
+        else if (e.key === 'ArrowRight') $('#demo-next').click();
+        else if (e.key === 'ArrowLeft') $('#demo-prev').click();
+        else return;
+        e.stopPropagation();
+      }, true);
+    }
+
+    // Démarrage initial une fois le DOM prêt
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
